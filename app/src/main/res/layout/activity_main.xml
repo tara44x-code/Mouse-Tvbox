@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_main"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="28dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="20dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_launcher" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:shadowColor="@color/neon_cyan"
+                    android:shadowRadius="18"
+                    android:text="@string/app_name"
+                    android:textColor="@color/neon_cyan"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tagline"
+                    android:textColor="@color/text_dim"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/swEnabled"
+                style="@style/NeonSwitch"
+                android:layout_width="wrap_content"
+                android:switchPadding="12dp"
+                android:text="@string/enabled_switch"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- ================= Column 1 ================= -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Status -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_status" />
+
+                    <TextView
+                        android:id="@+id/tvServiceStatus"
+                        style="@style/Body"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMouseStatus"
+                        style="@style/Body"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_dim" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnEnableService"
+                            style="@style/NeonButton"
+                            android:text="@string/btn_enable_service" />
+
+                        <Button
+                            android:id="@+id/btnAdb"
+                            style="@style/NeonButton"
+                            android:layout_marginStart="10dp"
+                            android:text="@string/btn_adb" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Preview -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_preview" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="170dp"
+                        android:background="@drawable/bg_preview">
+
+                        <ImageView
+                            android:id="@+id/ivPreview"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null" />
+                    </FrameLayout>
+                </LinearLayout>
+
+                <!-- Mode -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_mode" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnModeAuto"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_auto" />
+
+                        <Button
+                            android:id="@+id/btnModeMouse"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_mouse" />
+
+                        <Button
+                            android:id="@+id/btnModeRemote"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/mode_remote" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvModeHint"
+                        style="@style/Body"
+                        android:layout_marginTop="10dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Remote -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_remote" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvToggleKey"
+                            style="@style/Body"
+                            android:layout_width="0dp"
+                            android:layout_weight="1" />
+
+                        <Button
+                            android:id="@+id/btnLearnKey"
+                            style="@style/NeonButton"
+                            android:text="@string/btn_learn" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvSpeed"
+                        style="@style/Body"
+                        android:layout_marginTop="12dp" />
+
+                    <SeekBar
+                        android:id="@+id/sbSpeed"
+                        style="@style/NeonSeek"
+                        android:max="19" />
+
+                    <Switch
+                        android:id="@+id/swAccel"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_accel" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= Column 2 ================= -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Cursors -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_cursors" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/cursorRow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:padding="4dp" />
+                    </HorizontalScrollView>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnGallery"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_gallery" />
+
+                        <Button
+                            android:id="@+id/btnUrl"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_url" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/swHotspot"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_hotspot" />
+                </LinearLayout>
+
+                <!-- Look -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_look" />
+
+                    <TextView android:id="@+id/tvSize" style="@style/Body" />
+
+                    <SeekBar
+                        android:id="@+id/sbSize"
+                        style="@style/NeonSeek"
+                        android:max="116" />
+
+                    <TextView
+                        android:id="@+id/tvOpacity"
+                        style="@style/Body"
+                        android:layout_marginTop="8dp" />
+
+                    <SeekBar
+                        android:id="@+id/sbOpacity"
+                        style="@style/NeonSeek"
+                        android:max="80" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/card_colors" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/colorRow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:padding="6dp" />
+                    </HorizontalScrollView>
+
+                    <Switch
+                        android:id="@+id/swGlow"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_glow" />
+
+                    <Switch
+                        android:id="@+id/swClickFx"
+                        style="@style/NeonSwitch"
+                        android:text="@string/sw_click_fx" />
+                </LinearLayout>
+
+                <!-- Help -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_help" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:lineSpacingExtra="4dp"
+                        android:text="@string/help_text"
+                        android:textColor="@color/text_dim"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mouse Tvbox</string>
+    <string name="tagline">غيّر مؤشر الماوس براحتك — نيون، حجم، سرعة</string>
+    <string name="service_desc">يرسم مؤشر الماوس بالشكل اللي تختاره، وينفّذ النقرات والتمرير بدل المؤشر الأصلي. ما يقرأ أي محتوى من الشاشة.</string>
+
+    <string name="enabled_switch">تشغيل المؤشر</string>
+    <string name="card_status">الحالة</string>
+    <string name="card_preview">المعاينة</string>
+    <string name="card_mode">طريقة التحكم</string>
+    <string name="card_remote">الريموت</string>
+    <string name="card_cursors">شكل المؤشر</string>
+    <string name="card_look">المظهر</string>
+    <string name="card_colors">لون النيون</string>
+    <string name="card_help">طريقة الاستخدام</string>
+
+    <string name="btn_enable_service">تفعيل الخدمة</string>
+    <string name="btn_adb">تفعيل عن طريق ADB</string>
+    <string name="btn_gallery">صورة من الجهاز</string>
+    <string name="btn_url">صورة من رابط</string>
+    <string name="btn_learn">تعيين زر الإظهار</string>
+
+    <string name="mode_auto">تلقائي</string>
+    <string name="mode_mouse">ماوس</string>
+    <string name="mode_remote">ريموت</string>
+
+    <string name="sw_hotspot">نقطة النقر بالمنتصف (للصور المخصصة)</string>
+    <string name="sw_glow">توهج نيون</string>
+    <string name="sw_click_fx">تأثير عند النقر</string>
+    <string name="sw_accel">تسارع عند الضغط المستمر</string>
+
+    <string name="help_text">• الماوس الحقيقي: شغّل الخدمة واربط الماوس، المؤشر الجديد يطلع وحده.\n• الكلك الأيسر = نقرة، الضغط المطوّل = ضغطة مطوّلة، السحب = سحب.\n• العجلة = تمرير لفوك وجوه.\n• الكلك الأيمن = رجوع، الكلك الوسطي = الرئيسية.\n• الريموت: اضغط زر الإظهار، تحرك بالأسهم، OK للنقر، اضغط OK مطوّل للضغطة المطوّلة.\n• إذا وصلت حافة الشاشة بالأسهم يصير تمرير.\n• تكدر تخفي المؤشر وترجّعه بنفس الزر.</string>
+</resources>

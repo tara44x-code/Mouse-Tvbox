@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.tara.mousetvbox'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.tara.mousetvbox'
+        minSdk 24          // Android 7.0
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // One fixed key so every new build installs over the old one (no uninstall needed).
+    signingConfigs {
+        shared {
+            storeFile file('mousetvbox.keystore')
+            storePassword 'mousetvbox'
+            keyAlias 'mousetvbox'
+            keyPassword 'mousetvbox'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+        debug {
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
