@@ -31,6 +31,8 @@
     <string name="formats_hint">يدعم مؤشرات الحاسبة: CUR و ANI (متحرك) و ICO، وكذلك PNG و JPG، وحزم ZIP.</string>
     <string name="card_dev">المطور</string>
     <string name="sw_double_click">نقرتين بدل نقرة (مطفي = نقرة وحدة)</string>
+    <string name="click_speed_title">سرعة النقر</string>
+    <string name="click_speed_hint">سريع = أسرع استجابة. قوي = أبطأ شوية بس ما تضيع أي نقرة. إذا النقرة تضيع عندك اختار قوي.</string>
     <string name="card_hide">إخفاء تلقائي</string>
     <string name="hide_hint">إذا ما تحرك الماوس هاي المدة (مثلاً وقت الفيديو) يختفي المؤشر، وأول ما تحركه يرجع.</string>
     <string name="dev_name">مهند سات لنك</string>

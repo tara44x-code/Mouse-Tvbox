@@ -72,7 +72,22 @@ public class CursorService extends AccessibilityService
     };
 
     // gesture queue
-    private final ArrayDeque<GestureDescription> queue = new ArrayDeque<>();
+    /** A gesture waiting to be sent; lastDownMs = when its last finger goes down. */
+    private static final class Pending {
+        final GestureDescription g;
+        final long lastDownMs;
+        final boolean retried;
+
+        Pending(GestureDescription g, long lastDownMs, boolean retried) {
+            this.g = g;
+            this.lastDownMs = lastDownMs;
+            this.retried = retried;
+        }
+    }
+
+    private final ArrayDeque<Pending> queue = new ArrayDeque<>();
+    private Pending current;
+    private boolean missed;   // the current gesture hit our layer instead of the app
     private boolean busy;
     private boolean passThrough;   // layer briefly lets touches fall through to the app
     private final Runnable endPassThrough = new Runnable() {
@@ -322,6 +337,7 @@ public class CursorService extends AccessibilityService
             case Prefs.K_TOGGLE_KEY:
                 break;
             case Prefs.K_DOUBLE_CLICK:
+            case Prefs.K_CLICK_SPEED:
                 break;
             case Prefs.K_NATIVE:
                 applyState();
@@ -355,27 +371,41 @@ public class CursorService extends AccessibilityService
 
     // ------------------------------------------------------------------ gestures
 
-    private void enqueue(GestureDescription g) {
-        queue.add(g);
+    private void enqueue(GestureDescription g) { enqueue(g, 0); }
+
+    private void enqueue(GestureDescription g, long lastDownMs) {
+        queue.add(new Pending(g, lastDownMs, false));
         if (!busy) runNext();
     }
 
+    // Timings per click-speed choice: fast / normal / strong
+    private int speedIdx() { return Math.max(0, Math.min(2, Prefs.clickSpeed(sp))); }
+    private long preDelay() { return new long[]{25, 50, 90}[speedIdx()]; }   // wait for the layer to turn see-through
+    private long tapMs() { return new long[]{30, 60, 100}[speedIdx()]; }     // how long the finger stays down
+    private long gapMs() { return new long[]{50, 70, 90}[speedIdx()]; }      // pause between the two taps
+
     private void runNext() {
-        GestureDescription g = queue.poll();
-        if (g == null && (pendV != 0f || pendH != 0f)) {
-            g = buildScroll(pendX, pendY, pendV, pendH);
+        Pending p = queue.poll();
+        if (p == null && (pendV != 0f || pendH != 0f)) {
+            p = new Pending(buildScroll(pendX, pendY, pendV, pendH), 0, false);
             pendV = 0f;
             pendH = 0f;
         }
-        if (g == null) {
+        if (p == null) {
             busy = false;
+            current = null;
             applyState();
             return;
         }
+        current = p;
+        missed = false;
         busy = true;
         passThrough = true;   // let the gesture reach the app below
         applyState();
-        final GestureDescription gesture = g;
+        final GestureDescription gesture = p.g;
+        // Give the layer back only after the LAST tap has gone down, so a double
+        // click's second tap can never land on our layer.
+        final long restoreAfter = p.lastDownMs + 90 + (p.retried ? 60 : 0);
         h.postDelayed(() -> {
             boolean ok = false;
             try {
@@ -390,17 +420,29 @@ public class CursorService extends AccessibilityService
             if (ok) {
                 // The app has received the touch-down by now and keeps the rest of the
                 // gesture, so the layer can take the mouse back early (shorter arrow flash).
-                h.postDelayed(endPassThrough, 90);
+                h.postDelayed(endPassThrough, restoreAfter);
             } else {
                 finishGesture();
             }
-        }, 35);
+        }, preDelay() + (p.retried ? 80 : 0));
     }
 
     private void finishGesture() {
         h.removeCallbacks(endPassThrough);
+        Pending done = current;
+        current = null;
+        if (missed && done != null && !done.retried) {
+            // A tap was swallowed by our own layer: send it again, a bit slower.
+            queue.addFirst(new Pending(done.g, done.lastDownMs, true));
+        }
+        missed = false;
         endPassThrough.run();
         h.postDelayed(this::runNext, 20);
+    }
+
+    @Override
+    public void onInjectedTouchCaught() {
+        if (busy) missed = true;
     }
 
     private float clampX(float x) { return Math.max(1f, Math.min(screen.x - 2f, x)); }
@@ -433,9 +475,9 @@ public class CursorService extends AccessibilityService
         if (holdMs >= 500) {                       // long press stays a long press
             enqueue(buildTap(x, y, Math.min(holdMs, 6000)));
         } else if (Prefs.doubleClick(sp)) {
-            enqueue(buildDoubleTap(x, y));
+            enqueue(buildDoubleTap(x, y), tapMs() + gapMs());
         } else {
-            enqueue(buildTap(x, y, 40));
+            enqueue(buildTap(x, y, tapMs()));
         }
     }
 
@@ -446,8 +488,8 @@ public class CursorService extends AccessibilityService
         Path p2 = new Path();
         p2.moveTo(clampX(x), clampY(y));
         return new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p1, 0, 40))
-                .addStroke(new GestureDescription.StrokeDescription(p2, 120, 40))
+                .addStroke(new GestureDescription.StrokeDescription(p1, 0, tapMs()))
+                .addStroke(new GestureDescription.StrokeDescription(p2, tapMs() + gapMs(), tapMs()))
                 .build();
     }
 

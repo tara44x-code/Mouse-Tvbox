@@ -25,6 +25,8 @@ public final class Prefs {
     public static final String K_NATIVE = "native_pointer";
     public static final String K_HIDE_SECS = "hide_secs";
     public static final String K_DOUBLE_CLICK = "double_click";
+    public static final String K_CLICK_SPEED = "click_speed";
+    public static final int SPEED_FAST = 0, SPEED_NORMAL = 1, SPEED_STRONG = 2;
     public static final int[] HIDE_CHOICES = {0, 3, 5, 10, 30};
 
     public static final String MODE_AUTO = "auto";
@@ -58,6 +60,8 @@ public final class Prefs {
     public static int hideSecs(SharedPreferences sp) { return sp.getInt(K_HIDE_SECS, 5); }
     /** Off = one click (default). On = every click becomes a double click. */
     public static boolean doubleClick(SharedPreferences sp) { return sp.getBoolean(K_DOUBLE_CLICK, false); }
+    /** 0 = fast, 1 = normal, 2 = strong (slower but never missed). */
+    public static int clickSpeed(SharedPreferences sp) { return sp.getInt(K_CLICK_SPEED, SPEED_NORMAL); }
 
     public static String keyName(int code) {
         String s = KeyEvent.keyCodeToString(code);

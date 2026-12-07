@@ -26,6 +26,8 @@ public class OverlayView extends View {
         void onMouseDrag(List<float[]> points, long durationMs);
         void onMouseBack();
         void onMouseHome();
+        /** One of our own taps landed on this layer instead of the app (it will be resent). */
+        void onInjectedTouchCaught();
     }
 
     private Listener listener;
@@ -223,6 +225,7 @@ public class OverlayView extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 if (ignoreFingers && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) {
+                    if (listener != null) listener.onInjectedTouchCaught();
                     tracking = false;
                     touchSecondary = false;
                     touchTertiary = false;

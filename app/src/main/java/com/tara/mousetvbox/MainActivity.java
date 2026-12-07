@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private final List<View> cursorTiles = new ArrayList<>();
     private final List<View> colorSwatches = new ArrayList<>();
     private final List<Button> hideButtons = new ArrayList<>();
+    private final List<Button> speedButtons = new ArrayList<>();
 
     private final Runnable statusPoll = new Runnable() {
         @Override
@@ -132,6 +133,7 @@ public class MainActivity extends Activity {
         buildCursorRow();
         buildColorRow();
         buildHideRow();
+        buildClickSpeedRow();
         refreshAll();
     }
 
@@ -307,6 +309,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void buildClickSpeedRow() {
+        LinearLayout row = findViewById(R.id.clickSpeedRow);
+        row.removeAllViews();
+        speedButtons.clear();
+        String[] labels = {"سريع", "عادي", "قوي"};
+        int[] values = {Prefs.SPEED_FAST, Prefs.SPEED_NORMAL, Prefs.SPEED_STRONG};
+        for (int i = 0; i < labels.length; i++) {
+            final int val = values[i];
+            Button b = new Button(this, null, 0, R.style.NeonButton);
+            b.setText(labels[i]);
+            b.setTag(val);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.setMarginStart(dp(8));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                sp.edit().putInt(Prefs.K_CLICK_SPEED, val).apply();
+                refreshAll();
+            });
+            row.addView(b);
+            speedButtons.add(b);
+        }
+    }
+
     // ------------------------------------------------------------------ refresh
 
     private void refreshAll() {
@@ -318,6 +343,8 @@ public class MainActivity extends Activity {
         for (View v : colorSwatches) v.setSelected(((Integer) v.getTag()) == color);
         int hide = Prefs.hideSecs(sp);
         for (Button b : hideButtons) b.setSelected(((Integer) b.getTag()) == hide);
+        int speed = Prefs.clickSpeed(sp);
+        for (Button b : speedButtons) b.setSelected(((Integer) b.getTag()) == speed);
         String m = Prefs.mode(sp);
         btnModeAuto.setSelected(Prefs.MODE_AUTO.equals(m));
         btnModeMouse.setSelected(Prefs.MODE_MOUSE.equals(m));
