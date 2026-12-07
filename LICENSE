@@ -1,0 +1,57 @@
+Mouse Tvbox — رخصة خاصة / Proprietary License
+
+حقوق النشر © 2026 مهند سات لنك (Mohanad Sat Link). جميع الحقوق محفوظة.
+Copyright © 2026 Mohanad Sat Link. All rights reserved.
+
+----------------------------------------------------------------------
+بالعربي
+----------------------------------------------------------------------
+
+هذا الكود وملفات التطبيق ملك للمطور مهند سات لنك.
+
+مسموح:
+  1. الاطلاع على الكود وقراءته على GitHub.
+  2. تنزيل النسخة الرسمية من التطبيق (من صفحة Releases بهذا المستودع)
+     وتنصيبها واستخدامها مجاناً.
+
+ممنوع بدون إذن مكتوب من المطور:
+  1. تعديل الكود أو بناء نسخة معدّلة من التطبيق.
+  2. نشر الكود أو التطبيق أو أي نسخة معدّلة منه، كاملاً أو جزئياً،
+     في أي مكان (مواقع، متاجر، مجموعات، وغيرها).
+  3. بيع التطبيق أو استخدامه بشكل تجاري.
+  4. حذف أو تغيير اسم المطور أو هذه الحقوق.
+
+نسخ المستودع (Fork) داخل GitHub مسموح فقط بالحدود اللي تفرضها شروط
+استخدام GitHub، ولا يعطي أي حق إضافي من الحقوق الممنوعة أعلاه.
+
+للحصول على إذن: تواصل مع المطور عبر https://github.com/tara44x-code
+
+التطبيق يُقدَّم "كما هو" بدون أي ضمان، والمطور غير مسؤول عن أي ضرر
+ناتج عن استخدامه.
+
+----------------------------------------------------------------------
+English
+----------------------------------------------------------------------
+
+This source code and the application are the property of Mohanad Sat Link.
+
+You MAY:
+  1. View and read the source code on GitHub.
+  2. Download the official app from this repository's Releases page,
+     install it and use it free of charge.
+
+You MAY NOT, without prior written permission from the author:
+  1. Modify the code or build modified versions of the app.
+  2. Copy, publish or redistribute the code, the app, or any modified
+     version, in whole or in part, anywhere.
+  3. Sell the app or use it commercially.
+  4. Remove or change the author's name or this notice.
+
+Forking within GitHub is allowed only to the extent required by the
+GitHub Terms of Service and grants none of the rights withheld above.
+
+Permission requests: https://github.com/tara44x-code
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO
+EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE USE OF THE SOFTWARE.

@@ -17,23 +17,25 @@ android {
         versionName "1.0." + runNumber
     }
 
-    // One fixed key so every new build installs over the old one (no uninstall needed).
+    // The release key is NOT in the repository. GitHub Actions loads it from the
+    // repository secrets (KEYSTORE_BASE64 / KEYSTORE_PASSWORD). Local builds use the debug key.
+    def ksFile = System.getenv("KEYSTORE_FILE")
     signingConfigs {
-        shared {
-            storeFile file('mousetvbox.keystore')
-            storePassword 'mousetvbox'
-            keyAlias 'mousetvbox'
-            keyPassword 'mousetvbox'
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storeType 'pkcs12'
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias 'mousetvbox'
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.shared
-        }
-        debug {
-            signingConfig signingConfigs.shared
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
         }
     }
 
