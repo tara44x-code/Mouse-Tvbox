@@ -170,6 +170,24 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
+                <!-- Auto hide -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_hide" />
+
+                    <LinearLayout
+                        android:id="@+id/hideRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/hide_hint"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
                 <!-- Remote -->
                 <LinearLayout style="@style/Card">
                     <TextView style="@style/CardTitle" android:text="@string/card_remote" />

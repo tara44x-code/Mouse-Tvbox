@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private LinearLayout cursorRow, colorRow;
     private final List<View> cursorTiles = new ArrayList<>();
     private final List<View> colorSwatches = new ArrayList<>();
+    private final List<Button> hideButtons = new ArrayList<>();
 
     private final Runnable statusPoll = new Runnable() {
         @Override
@@ -129,6 +130,7 @@ public class MainActivity extends Activity {
 
         buildCursorRow();
         buildColorRow();
+        buildHideRow();
         refreshAll();
     }
 
@@ -281,6 +283,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ auto hide
+
+    private void buildHideRow() {
+        LinearLayout row = findViewById(R.id.hideRow);
+        row.removeAllViews();
+        hideButtons.clear();
+        for (int i = 0; i < Prefs.HIDE_CHOICES.length; i++) {
+            final int secs = Prefs.HIDE_CHOICES[i];
+            Button b = new Button(this, null, 0, R.style.NeonButton);
+            b.setText(secs == 0 ? "أبداً" : secs + " ثا");
+            b.setTag(secs);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.setMarginStart(dp(6));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                sp.edit().putInt(Prefs.K_HIDE_SECS, secs).apply();
+                refreshAll();
+            });
+            row.addView(b);
+            hideButtons.add(b);
+        }
+    }
+
     // ------------------------------------------------------------------ refresh
 
     private void refreshAll() {
@@ -290,6 +315,8 @@ public class MainActivity extends Activity {
         refreshTileIcons();
         int color = Prefs.color(sp);
         for (View v : colorSwatches) v.setSelected(((Integer) v.getTag()) == color);
+        int hide = Prefs.hideSecs(sp);
+        for (Button b : hideButtons) b.setSelected(((Integer) b.getTag()) == hide);
         String m = Prefs.mode(sp);
         btnModeAuto.setSelected(Prefs.MODE_AUTO.equals(m));
         btnModeMouse.setSelected(Prefs.MODE_MOUSE.equals(m));

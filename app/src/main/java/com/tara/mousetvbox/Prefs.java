@@ -23,6 +23,8 @@ public final class Prefs {
     public static final String K_HOTSPOT_CENTER = "hotspot_center";
     public static final String K_CUSTOM_VER = "custom_ver";
     public static final String K_NATIVE = "native_pointer";
+    public static final String K_HIDE_SECS = "hide_secs";
+    public static final int[] HIDE_CHOICES = {0, 3, 5, 10, 30};
 
     public static final String MODE_AUTO = "auto";
     public static final String MODE_MOUSE = "mouse";
@@ -51,6 +53,8 @@ public final class Prefs {
     public static String mode(SharedPreferences sp) { return sp.getString(K_MODE, MODE_AUTO); }
     public static boolean hotspotCenter(SharedPreferences sp) { return sp.getBoolean(K_HOTSPOT_CENTER, false); }
     public static boolean nativePointer(SharedPreferences sp) { return sp.getBoolean(K_NATIVE, true); }
+    /** Seconds without movement before the cursor hides; 0 = never. */
+    public static int hideSecs(SharedPreferences sp) { return sp.getInt(K_HIDE_SECS, 5); }
 
     public static String keyName(int code) {
         String s = KeyEvent.keyCodeToString(code);

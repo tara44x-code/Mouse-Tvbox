@@ -55,6 +55,17 @@ public class CursorService extends AccessibilityService
     private int step;
     private boolean nativeActive;
     private boolean animRunning;
+    private PointerIcon appliedIcon;   // what the system pointer currently shows over our layer (null = hidden)
+
+    // auto-hide when the mouse/remote is idle (e.g. while watching a video)
+    private boolean idleHidden;
+    private final Runnable idleHide = new Runnable() {
+        @Override
+        public void run() {
+            idleHidden = true;
+            applyState();
+        }
+    };
     private final Runnable animator = new Runnable() {
         @Override
         public void run() { nextStep(); }
@@ -123,6 +134,18 @@ public class CursorService extends AccessibilityService
         remoteActive = Prefs.MODE_REMOTE.equals(Prefs.mode(sp));
         reloadCursor();
         applyState();
+        poke();
+    }
+
+    /** Any mouse or remote activity: show the cursor and restart the hide timer. */
+    private void poke() {
+        h.removeCallbacks(idleHide);
+        if (idleHidden) {
+            idleHidden = false;
+            applyState();
+        }
+        int secs = Prefs.hideSecs(sp);
+        if (secs > 0) h.postDelayed(idleHide, secs * 1000L);
     }
 
     @Override
@@ -193,12 +216,14 @@ public class CursorService extends AccessibilityService
         boolean en = Prefs.enabled(sp);
         boolean mouse = en && !remoteActive && mouseAllowed();
         boolean nat = mouse && Prefs.nativePointer(sp) && icons != null;
-        if (nat != nativeActive) {
-            nativeActive = nat;
-            view.setNativeIcon(nat ? icons[Math.min(step, icons.length - 1)] : null);
+        nativeActive = nat;
+        PointerIcon want = (nat && !idleHidden) ? icons[Math.min(step, icons.length - 1)] : null;
+        if (want != appliedIcon) {
+            appliedIcon = want;
+            view.setNativeIcon(want);
         }
         view.setDrawCursor(!nativeActive);
-        view.setCursorVisible(en && (remoteActive || (mouse && view.hasPosition())));
+        view.setCursorVisible(en && !idleHidden && (remoteActive || (mouse && view.hasPosition())));
         setTouchable(mouse && !passThrough);
         view.setIgnoreFingers(busy);
         updateAnimation();
@@ -224,7 +249,7 @@ public class CursorService extends AccessibilityService
         view.setCursor(cur.bitmap, cur.hotX, cur.hotY, alpha);
         view.setFxColor(Prefs.color(sp));
         icons = buildIcons(cur, alpha);
-        nativeActive = false;       // force applyState to push the new pointer
+        appliedIcon = null;         // force applyState to push the new pointer
         view.setNativeIcon(null);
         applyState();
     }
@@ -256,7 +281,7 @@ public class CursorService extends AccessibilityService
     private void updateAnimation() {
         h.removeCallbacks(animator);
         animRunning = false;
-        if (cur == null || !cur.animated() || !Prefs.enabled(sp)) return;
+        if (cur == null || !cur.animated() || !Prefs.enabled(sp) || idleHidden) return;
         boolean shown = nativeActive || remoteActive || (touchable && view.hasPosition());
         if (shown) {
             h.postDelayed(animator, cur.durations[step % cur.durations.length]);
@@ -267,8 +292,12 @@ public class CursorService extends AccessibilityService
     private void nextStep() {
         if (cur == null || !cur.animated()) return;
         step = (step + 1) % cur.frames.length;
+        if (idleHidden) return;
         if (nativeActive && icons != null) {
-            if (touchable) view.setNativeIcon(icons[step]);
+            if (touchable) {
+                appliedIcon = icons[step];
+                view.setNativeIcon(appliedIcon);
+            }
         } else {
             view.setCursorBitmap(cur.frames[step]);
         }
@@ -293,8 +322,10 @@ public class CursorService extends AccessibilityService
             case Prefs.K_TOGGLE_KEY:
                 break;
             case Prefs.K_NATIVE:
-                nativeActive = !Prefs.nativePointer(sp); // force a switch in applyState
                 applyState();
+                break;
+            case Prefs.K_HIDE_SECS:
+                poke();
                 break;
             default:
                 reloadCursor();
@@ -417,22 +448,26 @@ public class CursorService extends AccessibilityService
     @Override
     public void onMouseMove(float x, float y) {
         if (!view.hasPosition()) return;
+        poke();
         view.setCursorVisible(Prefs.enabled(sp));
         if (!animRunning) updateAnimation();
     }
 
     @Override
     public void onMouseScroll(float x, float y, float vertical, float horizontal) {
+        poke();
         scroll(x, y, vertical, horizontal);
     }
 
     @Override
     public void onMouseClick(float x, float y, long durationMs) {
+        poke();
         click(x, y, durationMs);
     }
 
     @Override
     public void onMouseDrag(List<float[]> points, long durationMs) {
+        poke();
         Path p = new Path();
         for (int i = 0; i < points.size(); i++) {
             float x = clampX(points.get(i)[0]);
@@ -462,6 +497,7 @@ public class CursorService extends AccessibilityService
 
         if (toggle != 0 && code == toggle) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
+                poke();
                 remoteActive = !remoteActive;
                 if (remoteActive && !view.hasPosition()) view.setCursorPos(screen.x / 2f, screen.y / 2f);
                 applyState();
@@ -469,6 +505,20 @@ public class CursorService extends AccessibilityService
             return true;
         }
         if (!remoteActive) return false;
+
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (e.getAction() == KeyEvent.ACTION_DOWN) poke();
+                break;
+            default:
+                break;
+        }
 
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
