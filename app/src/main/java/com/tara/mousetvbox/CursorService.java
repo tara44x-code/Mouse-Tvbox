@@ -12,12 +12,15 @@ import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.graphics.Bitmap;
 import android.view.InputDevice;
+import android.view.PointerIcon;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /**
@@ -46,9 +49,33 @@ public class CursorService extends AccessibilityService
     private final Point screen = new Point();
     private float density = 1f;
 
+    // current cursor (all animation steps) and the matching system pointers
+    private CursorRenderer.Result cur;
+    private PointerIcon[] icons;
+    private int step;
+    private boolean nativeActive;
+    private boolean animRunning;
+    private final Runnable animator = new Runnable() {
+        @Override
+        public void run() { nextStep(); }
+    };
+
     // gesture queue
     private final ArrayDeque<GestureDescription> queue = new ArrayDeque<>();
     private boolean busy;
+    private boolean passThrough;   // layer briefly lets touches fall through to the app
+    private final Runnable endPassThrough = new Runnable() {
+        @Override
+        public void run() {
+            if (!passThrough) return;
+            passThrough = false;
+            applyState();
+            // The pointer may have shown the app's arrow while we were see-through:
+            // put our cursor back straight away, without waiting for the mouse to move.
+            h.postDelayed(CursorService.this::refreshPointer, 30);
+            h.postDelayed(CursorService.this::refreshPointer, 120);
+        }
+    };
     private float pendX, pendY, pendV, pendH;
 
     // remote OK button
@@ -123,6 +150,7 @@ public class CursorService extends AccessibilityService
     }
 
     private void cleanup() {
+        h.removeCallbacksAndMessages(null);
         if (sp != null) sp.unregisterOnSharedPreferenceChangeListener(this);
         if (im != null) im.unregisterInputDeviceListener(this);
         if (attached && view != null) {
@@ -164,8 +192,20 @@ public class CursorService extends AccessibilityService
         if (view == null) return;
         boolean en = Prefs.enabled(sp);
         boolean mouse = en && !remoteActive && mouseAllowed();
+        boolean nat = mouse && Prefs.nativePointer(sp) && icons != null;
+        if (nat != nativeActive) {
+            nativeActive = nat;
+            view.setNativeIcon(nat ? icons[Math.min(step, icons.length - 1)] : null);
+        }
+        view.setDrawCursor(!nativeActive);
         view.setCursorVisible(en && (remoteActive || (mouse && view.hasPosition())));
-        setTouchable(mouse && !busy);
+        setTouchable(mouse && !passThrough);
+        view.setIgnoreFingers(busy);
+        updateAnimation();
+    }
+
+    private void refreshPointer() {
+        if (view != null && nativeActive && touchable) view.refreshPointerIcon();
     }
 
     private void setTouchable(boolean t) {
@@ -178,10 +218,61 @@ public class CursorService extends AccessibilityService
 
     private void reloadCursor() {
         if (view == null) return;
-        CursorRenderer.Result r = CursorRenderer.render(this, sp);
-        int alpha = Math.round(Prefs.opacity(sp) * 2.55f);
-        view.setCursor(r.bitmap, r.hotX, r.hotY, Math.max(0, Math.min(255, alpha)));
+        cur = CursorRenderer.render(this, sp);
+        step = 0;
+        int alpha = Math.max(0, Math.min(255, Math.round(Prefs.opacity(sp) * 2.55f)));
+        view.setCursor(cur.bitmap, cur.hotX, cur.hotY, alpha);
         view.setFxColor(Prefs.color(sp));
+        icons = buildIcons(cur, alpha);
+        nativeActive = false;       // force applyState to push the new pointer
+        view.setNativeIcon(null);
+        applyState();
+    }
+
+    /** One system pointer per distinct animation picture. */
+    private static PointerIcon[] buildIcons(CursorRenderer.Result r, int alpha) {
+        try {
+            IdentityHashMap<Bitmap, PointerIcon> made = new IdentityHashMap<>();
+            PointerIcon[] out = new PointerIcon[r.frames.length];
+            for (int i = 0; i < out.length; i++) {
+                Bitmap f = r.frames[i];
+                PointerIcon pi = made.get(f);
+                if (pi == null) {
+                    float hx = Math.max(0f, Math.min(f.getWidth() - 1f, r.hotX));
+                    float hy = Math.max(0f, Math.min(f.getHeight() - 1f, r.hotY));
+                    pi = PointerIcon.create(CursorRenderer.withAlpha(f, alpha), hx, hy);
+                    made.put(f, pi);
+                }
+                out[i] = pi;
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return null;   // fall back to drawing the cursor on the layer
+        }
+    }
+
+    // ------------------------------------------------------------------ animation (.ani)
+
+    private void updateAnimation() {
+        h.removeCallbacks(animator);
+        animRunning = false;
+        if (cur == null || !cur.animated() || !Prefs.enabled(sp)) return;
+        boolean shown = nativeActive || remoteActive || (touchable && view.hasPosition());
+        if (shown) {
+            h.postDelayed(animator, cur.durations[step % cur.durations.length]);
+            animRunning = true;
+        }
+    }
+
+    private void nextStep() {
+        if (cur == null || !cur.animated()) return;
+        step = (step + 1) % cur.frames.length;
+        if (nativeActive && icons != null) {
+            if (touchable) view.setNativeIcon(icons[step]);
+        } else {
+            view.setCursorBitmap(cur.frames[step]);
+        }
+        h.postDelayed(animator, cur.durations[step]);
     }
 
     @Override
@@ -200,6 +291,10 @@ public class CursorService extends AccessibilityService
             case Prefs.K_SPEED:
             case Prefs.K_ACCEL:
             case Prefs.K_TOGGLE_KEY:
+                break;
+            case Prefs.K_NATIVE:
+                nativeActive = !Prefs.nativePointer(sp); // force a switch in applyState
+                applyState();
                 break;
             default:
                 reloadCursor();
@@ -245,21 +340,34 @@ public class CursorService extends AccessibilityService
             return;
         }
         busy = true;
-        setTouchable(false); // let the gesture reach the app below
+        passThrough = true;   // let the gesture reach the app below
+        applyState();
         final GestureDescription gesture = g;
         h.postDelayed(() -> {
             boolean ok = false;
             try {
                 ok = dispatchGesture(gesture, new GestureResultCallback() {
                     @Override
-                    public void onCompleted(GestureDescription d) { h.postDelayed(CursorService.this::runNext, 30); }
+                    public void onCompleted(GestureDescription d) { finishGesture(); }
 
                     @Override
-                    public void onCancelled(GestureDescription d) { h.postDelayed(CursorService.this::runNext, 30); }
+                    public void onCancelled(GestureDescription d) { finishGesture(); }
                 }, h);
             } catch (RuntimeException ignored) { }
-            if (!ok) h.post(this::runNext);
-        }, 45);
+            if (ok) {
+                // The app has received the touch-down by now and keeps the rest of the
+                // gesture, so the layer can take the mouse back early (shorter arrow flash).
+                h.postDelayed(endPassThrough, 90);
+            } else {
+                finishGesture();
+            }
+        }, 35);
+    }
+
+    private void finishGesture() {
+        h.removeCallbacks(endPassThrough);
+        endPassThrough.run();
+        h.postDelayed(this::runNext, 20);
     }
 
     private float clampX(float x) { return Math.max(1f, Math.min(screen.x - 2f, x)); }
@@ -308,7 +416,9 @@ public class CursorService extends AccessibilityService
 
     @Override
     public void onMouseMove(float x, float y) {
+        if (!view.hasPosition()) return;
         view.setCursorVisible(Prefs.enabled(sp));
+        if (!animRunning) updateAnimation();
     }
 
     @Override

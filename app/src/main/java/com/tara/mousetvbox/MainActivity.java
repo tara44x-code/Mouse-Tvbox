@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         bindSwitch(R.id.swClickFx, Prefs.K_CLICK_FX, Prefs.clickFx(sp));
         bindSwitch(R.id.swAccel, Prefs.K_ACCEL, Prefs.accel(sp));
         bindSwitch(R.id.swHotspot, Prefs.K_HOTSPOT_CENTER, Prefs.hotspotCenter(sp));
+        bindSwitch(R.id.swNative, Prefs.K_NATIVE, Prefs.nativePointer(sp));
 
         bindSeek(R.id.sbSize, Prefs.K_SIZE, Prefs.SIZE_MIN, Prefs.sizeDp(sp));
         bindSeek(R.id.sbOpacity, Prefs.K_OPACITY, Prefs.OPACITY_MIN, Prefs.opacity(sp));
@@ -104,6 +105,12 @@ public class MainActivity extends Activity {
         findViewById(R.id.btnAdb).setOnClickListener(v -> showAdbDialog(false));
         findViewById(R.id.btnGallery).setOnClickListener(v -> pickImage());
         findViewById(R.id.btnUrl).setOnClickListener(v -> askUrl());
+        findViewById(R.id.btnGithub).setOnClickListener(v -> openGithub());
+        TextView tvVersion = findViewById(R.id.tvVersion);
+        try {
+            tvVersion.setText("Mouse Tvbox — الإصدار "
+                    + getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (Exception ignored) { }
 
         btnModeAuto.setOnClickListener(v -> setMode(Prefs.MODE_AUTO));
         btnModeMouse.setOnClickListener(v -> setMode(Prefs.MODE_MOUSE));
@@ -213,7 +220,7 @@ public class MainActivity extends Activity {
 
             tile.setTag(id);
             tile.setOnClickListener(v -> {
-                if ("custom".equals(id) && !CursorRenderer.customFile(this).exists()) {
+                if ("custom".equals(id) && !CustomCursor.exists(this)) {
                     toast("اختار صورة من الجهاز أو من رابط أول");
                     return;
                 }
@@ -462,12 +469,12 @@ public class MainActivity extends Activity {
 
     private void pickImage() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.setType("image/*");
+        i.setType("*/*");
         i.addCategory(Intent.CATEGORY_OPENABLE);
         try {
             startActivityForResult(Intent.createChooser(i, "اختار صورة المؤشر"), REQ_PICK);
         } catch (ActivityNotFoundException e) {
-            toast("ما كو تطبيق ملفات بالجهاز — استخدم (صورة من رابط)");
+            toast("ما كو تطبيق ملفات بالجهاز — استخدم (من رابط)");
         }
     }
 
@@ -478,20 +485,20 @@ public class MainActivity extends Activity {
         final Uri uri = data.getData();
         toast("جاري تحميل الصورة…");
         new Thread(() -> {
-            boolean ok;
+            ImageImporter.Outcome o;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
-                ok = in != null && ImageImporter.importStream(this, in);
+                o = in != null ? ImageImporter.importStream(this, in) : null;
             } catch (Exception e) {
-                ok = false;
+                o = null;
             }
-            final boolean done = ok;
+            final ImageImporter.Outcome done = o;
             runOnUiThread(() -> onImported(done));
         }).start();
     }
 
     private void askUrl() {
         final EditText et = new EditText(this);
-        et.setHint("https://example.com/cursor.png");
+        et.setHint("https://example.com/cursor.ani");
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         et.setTextDirection(View.TEXT_DIRECTION_LTR);
         et.setSingleLine(true);
@@ -501,8 +508,8 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("رابط صورة المؤشر")
-                .setMessage("حط رابط صورة مباشر (يفضل PNG بخلفية شفافة)")
+                .setTitle("رابط المؤشر")
+                .setMessage("حط رابط تحميل مباشر لملف CUR أو ANI أو PNG أو ZIP")
                 .setView(box)
                 .setPositiveButton("تحميل", (d, w) -> downloadUrl(et.getText().toString()))
                 .setNegativeButton("إلغاء", null)
@@ -513,28 +520,60 @@ public class MainActivity extends Activity {
         if (link.trim().isEmpty()) return;
         toast("جاري التحميل…");
         new Thread(() -> {
-            boolean ok;
-            try {
-                ok = ImageImporter.importUrl(this, link);
-            } catch (Exception e) {
-                ok = false;
-            }
-            final boolean done = ok;
+            final ImageImporter.Outcome done = ImageImporter.importUrl(this, link);
             runOnUiThread(() -> onImported(done));
         }).start();
     }
 
-    private void onImported(boolean ok) {
-        if (!ok) {
-            toast("ما كدرت أقرا الصورة — جرّب رابط PNG أو JPG مباشر");
+    private void onImported(ImageImporter.Outcome o) {
+        if (isFinishing()) return;
+        if (o == null) {
+            toast("ما كدرت أقرا الملف");
+            return;
+        }
+        if (o.names != null) {
+            chooseFromPack(o);
+            return;
+        }
+        if (!o.ok) {
+            toast(o.error != null ? o.error : "ما كدرت أقرا الملف");
             return;
         }
         sp.edit()
                 .putString(Prefs.K_CURSOR, "custom")
                 .putLong(Prefs.K_CUSTOM_VER, System.currentTimeMillis())
                 .apply();
-        toast("تم تعيين المؤشر الجديد ✓");
+        toast(o.animated ? "تم تعيين المؤشر المتحرك ✓" : "تم تعيين المؤشر الجديد ✓");
         refreshAll();
+    }
+
+    /** A ZIP pack with many cursors: let the user pick one. */
+    private void chooseFromPack(final ImageImporter.Outcome pack) {
+        final String[] items = pack.names.toArray(new String[0]);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("الحزمة بيها " + items.length + " مؤشر — اختار واحد")
+                .setItems(items, (d, which) -> {
+                    final byte[] data = pack.datas.get(which);
+                    new Thread(() -> {
+                        final ImageImporter.Outcome done = ImageImporter.importBytes(this, data);
+                        runOnUiThread(() -> onImported(done));
+                    }).start();
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private void openGithub() {
+        String url = getString(R.string.github_url);
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("github", url));
+            toast("ما كو متصفح — انتسخ الرابط: " + url);
+        }
     }
 
     private void toast(String s) {

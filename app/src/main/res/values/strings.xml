@@ -16,18 +16,24 @@
 
     <string name="btn_enable_service">تفعيل الخدمة</string>
     <string name="btn_adb">تفعيل عن طريق ADB</string>
-    <string name="btn_gallery">صورة من الجهاز</string>
-    <string name="btn_url">صورة من رابط</string>
+    <string name="btn_gallery">ملف من الجهاز</string>
+    <string name="btn_url">من رابط</string>
     <string name="btn_learn">تعيين زر الإظهار</string>
 
     <string name="mode_auto">تلقائي</string>
     <string name="mode_mouse">ماوس</string>
     <string name="mode_remote">ريموت</string>
 
-    <string name="sw_hotspot">نقطة النقر بالمنتصف (للصور المخصصة)</string>
+    <string name="sw_hotspot">نقطة النقر بالمنتصف (للصور العادية — ملفات CUR تحدد نقطتها وحدها)</string>
     <string name="sw_glow">توهج نيون</string>
     <string name="sw_click_fx">تأثير عند النقر</string>
+    <string name="sw_native">مؤشر مدمج بالنظام (ما يرجع السهم الأصلي وقت النقر)</string>
+    <string name="formats_hint">يدعم مؤشرات الحاسبة: CUR و ANI (متحرك) و ICO، وكذلك PNG و JPG، وحزم ZIP.</string>
+    <string name="card_dev">المطور</string>
+    <string name="dev_name">مهند سات لنك</string>
+    <string name="btn_github">صفحتي على GitHub</string>
+    <string name="github_url">https://github.com/tara44x-code</string>
     <string name="sw_accel">تسارع عند الضغط المستمر</string>
 
-    <string name="help_text">• الماوس الحقيقي: شغّل الخدمة واربط الماوس، المؤشر الجديد يطلع وحده.\n• الكلك الأيسر = نقرة، الضغط المطوّل = ضغطة مطوّلة، السحب = سحب.\n• العجلة = تمرير لفوك وجوه.\n• الكلك الأيمن = رجوع، الكلك الوسطي = الرئيسية.\n• الريموت: اضغط زر الإظهار، تحرك بالأسهم، OK للنقر، اضغط OK مطوّل للضغطة المطوّلة.\n• إذا وصلت حافة الشاشة بالأسهم يصير تمرير.\n• تكدر تخفي المؤشر وترجّعه بنفس الزر.</string>
+    <string name="help_text">• الماوس الحقيقي: شغّل الخدمة واربط الماوس، المؤشر الجديد يطلع وحده.\n• الكلك الأيسر = نقرة، الضغط المطوّل = ضغطة مطوّلة، السحب = سحب.\n• العجلة = تمرير لفوك وجوه.\n• الكلك الأيمن = رجوع، الكلك الوسطي = الرئيسية.\n• الريموت: اضغط زر الإظهار، تحرك بالأسهم، OK للنقر، اضغط OK مطوّل للضغطة المطوّلة.\n• إذا وصلت حافة الشاشة بالأسهم يصير تمرير.\n• تكدر تخفي المؤشر وترجّعه بنفس الزر.\n• مؤشرات الحاسبة: نزّل ملف CUR أو ANI أو حزمة ZIP وحط رابطها، وإذا الحزمة بيها أكثر من مؤشر تختار واحد.</string>
 </resources>

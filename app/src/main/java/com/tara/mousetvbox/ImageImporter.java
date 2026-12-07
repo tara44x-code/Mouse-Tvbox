@@ -4,90 +4,188 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
-/** Saves a picture (from the device or from a link) as the custom cursor. */
+/**
+ * Turns a file from the device or a link into the custom cursor.
+ * Understands PNG, JPG, WEBP, GIF (first frame), BMP, ICO, CUR, ANI, and ZIP packs of cursors.
+ */
 public final class ImageImporter {
 
-    private static final int MAX_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_BYTES = 15 * 1024 * 1024;
+    private static final int MAX_ENTRY = 5 * 1024 * 1024;
+
+    /** Result of an import. When a pack holds several cursors, names/datas list them to choose from. */
+    public static final class Outcome {
+        public boolean ok;
+        public boolean animated;
+        public String error;
+        public List<String> names;
+        public List<byte[]> datas;
+
+        static Outcome ok(boolean animated) { Outcome o = new Outcome(); o.ok = true; o.animated = animated; return o; }
+        static Outcome fail(String e) { Outcome o = new Outcome(); o.error = e; return o; }
+    }
 
     private ImageImporter() {}
 
-    /** Downloads an image link. Follows redirects, including http to https. */
-    public static boolean importUrl(Context ctx, String link) throws IOException {
+    public static Outcome importUrl(Context ctx, String link) {
         String current = link.trim();
-        if (!current.startsWith("http://") && !current.startsWith("https://")) {
-            current = "https://" + current;
+        if (!current.startsWith("http://") && !current.startsWith("https://")) current = "https://" + current;
+        try {
+            for (int i = 0; i < 6; i++) {
+                HttpURLConnection con = (HttpURLConnection) new URL(current).openConnection();
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(25000);
+                con.setInstanceFollowRedirects(false);
+                con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MouseTvbox/1.1");
+                con.setRequestProperty("Accept", "*/*");
+                int code = con.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String loc = con.getHeaderField("Location");
+                    con.disconnect();
+                    if (loc == null) return Outcome.fail("الرابط ما يوصل لملف");
+                    current = new URL(new URL(current), loc).toString();
+                    continue;
+                }
+                if (code != 200) {
+                    con.disconnect();
+                    return Outcome.fail("الموقع رد بخطأ " + code);
+                }
+                try (InputStream in = con.getInputStream()) {
+                    return importBytes(ctx, readAll(in, MAX_BYTES));
+                } finally {
+                    con.disconnect();
+                }
+            }
+            return Outcome.fail("تحويلات كثيرة بالرابط");
+        } catch (IOException e) {
+            return Outcome.fail("ما كدرت أنزّل الملف — تأكد من الإنترنت والرابط");
         }
-        for (int i = 0; i < 6; i++) {
-            HttpURLConnection con = (HttpURLConnection) new URL(current).openConnection();
-            con.setConnectTimeout(15000);
-            con.setReadTimeout(20000);
-            con.setInstanceFollowRedirects(false);
-            con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MouseTvbox/1.0");
-            con.setRequestProperty("Accept", "image/*,*/*");
-            int code = con.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = con.getHeaderField("Location");
-                con.disconnect();
-                if (loc == null) throw new IOException("redirect without location");
-                current = new URL(new URL(current), loc).toString();
-                continue;
-            }
-            if (code != 200) {
-                con.disconnect();
-                throw new IOException("HTTP " + code);
-            }
-            try (InputStream in = con.getInputStream()) {
-                return importStream(ctx, in);
-            } finally {
-                con.disconnect();
-            }
-        }
-        throw new IOException("too many redirects");
     }
 
-    public static boolean importStream(Context ctx, InputStream in) throws IOException {
-        byte[] data = readAll(in);
+    public static Outcome importStream(Context ctx, InputStream in) {
+        try {
+            return importBytes(ctx, readAll(in, MAX_BYTES));
+        } catch (IOException e) {
+            return Outcome.fail("ما كدرت أقرا الملف");
+        }
+    }
+
+    public static Outcome importBytes(Context ctx, byte[] data) {
+        if (data == null || data.length < 4) return Outcome.fail("الملف فارغ");
+
+        if (data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4) return fromZip(ctx, data);
+        if (data[0] == 'R' && data[1] == 'a' && data[2] == 'r' && data[3] == '!') {
+            return Outcome.fail("ملفات RAR غير مدعومة — فكّها وارفع ملف .cur أو .ani، أو استخدم ZIP");
+        }
+        if (looksLikeHtml(data)) {
+            return Outcome.fail("هذا رابط صفحة مو ملف — انسخ رابط التحميل المباشر للملف");
+        }
+
+        CursorFormats.Decoded dec;
+        if (CursorFormats.isAni(data)) {
+            dec = CursorFormats.decodeAni(data);
+        } else if (CursorFormats.isIcoCur(data, 0, data.length)) {
+            dec = CursorFormats.decodeIcoCurFile(data);
+        } else {
+            dec = fromImage(data);
+        }
+        if (dec == null || dec.steps.isEmpty()) return Outcome.fail("صيغة الملف مو مدعومة أو الملف تالف");
+        try {
+            CustomCursor.save(ctx, dec);
+        } catch (IOException e) {
+            return Outcome.fail("ما كدرت أحفظ المؤشر");
+        }
+        return Outcome.ok(dec.durations != null);
+    }
+
+    private static CursorFormats.Decoded fromImage(byte[] data) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false;
-
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
         int sample = 1;
         while (Math.max(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2;
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inSampleSize = sample;
-        Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length, opts);
-        if (b == null) return false;
-
-        int max = Math.max(b.getWidth(), b.getHeight());
-        if (max > 256) {
-            float s = 256f / max;
-            b = Bitmap.createScaledBitmap(b,
-                    Math.max(1, Math.round(b.getWidth() * s)),
-                    Math.max(1, Math.round(b.getHeight() * s)), true);
-        }
-        File f = CursorRenderer.customFile(ctx);
-        try (FileOutputStream out = new FileOutputStream(f)) {
-            b.compress(Bitmap.CompressFormat.PNG, 100, out);
-        }
-        return true;
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = sample;
+        Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (b == null) return null;
+        List<Bitmap> one = new ArrayList<>();
+        one.add(b);
+        return new CursorFormats.Decoded(one, null, -1f, -1f);
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
+    private static boolean looksLikeHtml(byte[] d) {
+        int i = 0;
+        while (i < d.length && i < 64 && (d[i] == ' ' || d[i] == '\n' || d[i] == '\r' || d[i] == '\t'
+                || (d[i] & 0xff) == 0xEF || (d[i] & 0xff) == 0xBB || (d[i] & 0xff) == 0xBF)) i++;
+        return i < d.length && d[i] == '<' && !(i + 4 < d.length && d[i + 1] == 's' && d[i + 2] == 'v' && d[i + 3] == 'g');
+    }
+
+    private static boolean wanted(String lower) {
+        return lower.endsWith(".cur") || lower.endsWith(".ani") || lower.endsWith(".ico")
+                || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif");
+    }
+
+    private static int rank(String lower) {
+        if (lower.contains("normal") || lower.contains("arrow") || lower.contains("pointer")) return 0;
+        if (lower.endsWith(".cur")) return 1;
+        if (lower.endsWith(".ani")) return 2;
+        return 3;
+    }
+
+    private static Outcome fromZip(Context ctx, byte[] data) {
+        List<String> names = new ArrayList<>();
+        List<byte[]> datas = new ArrayList<>();
+        long total = 0;
+        try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(data))) {
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                if (e.isDirectory()) continue;
+                String full = e.getName();
+                if (full.contains("__MACOSX")) continue;
+                String name = full.substring(full.lastIndexOf('/') + 1);
+                String lower = name.toLowerCase(Locale.US);
+                if (name.startsWith(".") || !wanted(lower)) continue;
+                byte[] b = readAll(zin, MAX_ENTRY);
+                total += b.length;
+                if (total > 40L * 1024 * 1024) break;
+                // keep the list sorted: the normal arrow first, then .cur, then .ani
+                int at = 0;
+                while (at < names.size() && rank(names.get(at).toLowerCase(Locale.US)) <= rank(lower)) at++;
+                names.add(at, name);
+                datas.add(at, b);
+                if (names.size() >= 60) break;
+            }
+        } catch (IOException ex) {
+            return Outcome.fail("ملف ZIP تالف");
+        }
+        if (names.isEmpty()) return Outcome.fail("ما لكيت مؤشرات داخل ملف ZIP");
+        if (names.size() == 1) return importBytes(ctx, datas.get(0));
+        Outcome o = new Outcome();
+        o.names = names;
+        o.datas = datas;
+        return o;
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws IOException {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         int n;
         while ((n = in.read(buf)) != -1) {
             bos.write(buf, 0, n);
-            if (bos.size() > MAX_BYTES) throw new IOException("image too large");
+            if (bos.size() > max) throw new IOException("too large");
         }
         return bos.toByteArray();
     }

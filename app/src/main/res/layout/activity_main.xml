@@ -257,11 +257,23 @@
                             android:text="@string/btn_url" />
                     </LinearLayout>
 
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/formats_hint"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+
                     <Switch
                         android:id="@+id/swHotspot"
                         style="@style/NeonSwitch"
                         android:layout_marginTop="6dp"
                         android:text="@string/sw_hotspot" />
+
+                    <Switch
+                        android:id="@+id/swNative"
+                        style="@style/NeonSwitch"
+                        android:text="@string/sw_native" />
                 </LinearLayout>
 
                 <!-- Look -->
@@ -325,6 +337,34 @@
                         android:text="@string/help_text"
                         android:textColor="@color/text_dim"
                         android:textSize="14sp" />
+                </LinearLayout>
+
+                <!-- Developer -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_dev" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:shadowColor="@color/neon_magenta"
+                        android:shadowRadius="14"
+                        android:text="@string/dev_name"
+                        android:textColor="@color/neon_magenta"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvVersion"
+                        style="@style/Body"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btnGithub"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/btn_github" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

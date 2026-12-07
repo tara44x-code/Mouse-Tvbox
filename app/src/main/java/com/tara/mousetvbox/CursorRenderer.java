@@ -10,7 +10,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-import java.io.File;
 
 /** Draws every cursor style into a bitmap, with its click point (hotspot). */
 public final class CursorRenderer {
@@ -25,10 +24,22 @@ public final class CursorRenderer {
     };
 
     public static final class Result {
-        public final Bitmap bitmap;
+        public final Bitmap bitmap;          // first frame
+        public final Bitmap[] frames;        // all animation steps (length 1 when static)
+        public final int[] durations;        // ms per step, null when static
         public final float hotX, hotY;
 
-        Result(Bitmap b, float x, float y) { bitmap = b; hotX = x; hotY = y; }
+        Result(Bitmap b, float x, float y) { this(new Bitmap[]{b}, null, x, y); }
+
+        Result(Bitmap[] f, int[] d, float x, float y) {
+            frames = f;
+            durations = d;
+            bitmap = f[0];
+            hotX = x;
+            hotY = y;
+        }
+
+        public boolean animated() { return durations != null && frames.length > 1; }
     }
 
     // Classic PC arrow, on a 20-unit-tall grid.
@@ -38,10 +49,6 @@ public final class CursorRenderer {
     };
 
     private CursorRenderer() {}
-
-    public static File customFile(Context c) {
-        return new File(c.getFilesDir(), "custom_cursor.png");
-    }
 
     /** Render using the saved settings. */
     public static Result render(Context c, SharedPreferences sp) {
@@ -82,7 +89,27 @@ public final class CursorRenderer {
                 break;
         }
         if (!glow) return base;
-        return new Result(addGlow(base.bitmap, color, pad), base.hotX, base.hotY);
+        java.util.IdentityHashMap<Bitmap, Bitmap> done = new java.util.IdentityHashMap<>();
+        Bitmap[] out = new Bitmap[base.frames.length];
+        for (int i = 0; i < out.length; i++) {
+            Bitmap g = done.get(base.frames[i]);
+            if (g == null) {
+                g = addGlow(base.frames[i], color, pad);
+                done.put(base.frames[i], g);
+            }
+            out[i] = g;
+        }
+        return new Result(out, base.durations, base.hotX, base.hotY);
+    }
+
+    /** Copy with the transparency baked in (for the system pointer, which has no alpha setting). */
+    public static Bitmap withAlpha(Bitmap src, int alpha) {
+        if (alpha >= 255) return src;
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        p.setAlpha(alpha);
+        new Canvas(out).drawBitmap(src, 0, 0, p);
+        return out;
     }
 
     private static Paint fill(int color) {
@@ -163,19 +190,38 @@ public final class CursorRenderer {
     }
 
     private static Result custom(Context ctx, int size, int pad, boolean center) {
-        File f = customFile(ctx);
-        if (!f.exists()) return null;
-        Bitmap src = BitmapFactory.decodeFile(f.getAbsolutePath());
-        if (src == null) return null;
-        int max = Math.max(src.getWidth(), src.getHeight());
-        float sc = size / (float) max;
-        int w = Math.max(1, Math.round(src.getWidth() * sc));
-        int h = Math.max(1, Math.round(src.getHeight() * sc));
-        Bitmap scaled = Bitmap.createScaledBitmap(src, w, h, true);
-        Bitmap b = Bitmap.createBitmap(w + pad * 2, h + pad * 2, Bitmap.Config.ARGB_8888);
-        new Canvas(b).drawBitmap(scaled, pad, pad, new Paint(Paint.FILTER_BITMAP_FLAG));
-        if (center) return new Result(b, pad + w / 2f, pad + h / 2f);
-        return new Result(b, pad, pad);
+        CustomCursor.Loaded l = CustomCursor.load(ctx);
+        if (l == null) return null;
+        Bitmap first = l.steps[0];
+        float sc = size / (float) Math.max(first.getWidth(), first.getHeight());
+        java.util.IdentityHashMap<Bitmap, Bitmap> done = new java.util.IdentityHashMap<>();
+        Bitmap[] out = new Bitmap[l.steps.length];
+        for (int i = 0; i < out.length; i++) {
+            Bitmap src = l.steps[i];
+            Bitmap b = done.get(src);
+            if (b == null) {
+                int w = Math.max(1, Math.round(src.getWidth() * sc));
+                int h = Math.max(1, Math.round(src.getHeight() * sc));
+                Bitmap scaled = Bitmap.createScaledBitmap(src, w, h, true);
+                b = Bitmap.createBitmap(w + pad * 2, h + pad * 2, Bitmap.Config.ARGB_8888);
+                new Canvas(b).drawBitmap(scaled, pad, pad, new Paint(Paint.FILTER_BITMAP_FLAG));
+                done.put(src, b);
+            }
+            out[i] = b;
+        }
+        float w0 = first.getWidth() * sc, h0 = first.getHeight() * sc;
+        float hx, hy;
+        if (l.hotFx >= 0 && l.hotFy >= 0) {          // the file says where the click point is
+            hx = pad + l.hotFx * w0;
+            hy = pad + l.hotFy * h0;
+        } else if (center) {
+            hx = pad + w0 / 2f;
+            hy = pad + h0 / 2f;
+        } else {
+            hx = pad;
+            hy = pad;
+        }
+        return new Result(out, l.durations, hx, hy);
     }
 
     /** Neon glow: a blurred copy of the shape, tinted, drawn behind it. */

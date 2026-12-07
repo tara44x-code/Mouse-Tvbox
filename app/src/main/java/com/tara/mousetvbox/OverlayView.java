@@ -44,6 +44,9 @@ public class OverlayView extends View {
     private ValueAnimator fxAnim;
 
     private final PointerIcon nullIcon;
+    private PointerIcon currentIcon;
+    private boolean drawCursor = true;
+    private boolean ignoreFingers;
     private final float slop;
 
     // button tracking
@@ -55,6 +58,7 @@ public class OverlayView extends View {
     public OverlayView(Context c) {
         super(c);
         nullIcon = PointerIcon.getSystemIcon(c, PointerIcon.TYPE_NULL);
+        currentIcon = nullIcon;
         setPointerIcon(nullIcon);
         fxPaint.setStyle(Paint.Style.STROKE);
         slop = 10f * c.getResources().getDisplayMetrics().density;
@@ -71,6 +75,38 @@ public class OverlayView extends View {
     }
 
     public void setFxColor(int color) { fxColor = color; }
+
+    /** Swap only the picture (animation step). */
+    public void setCursorBitmap(Bitmap b) {
+        cursor = b;
+        if (drawCursor) invalidate();
+    }
+
+    /**
+     * Native mode: the system pointer itself becomes our cursor while it is over this
+     * layer. Passing null hides the system pointer (we draw the cursor ourselves).
+     */
+    public void setNativeIcon(PointerIcon icon) {
+        currentIcon = icon != null ? icon : nullIcon;
+        refreshPointerIcon();
+    }
+
+    /** Asks the system to re-apply our pointer right now (no need to move the mouse). */
+    public void refreshPointerIcon() {
+        try {
+            setPointerIcon(currentIcon);
+        } catch (RuntimeException ignored) { }
+    }
+
+    public void setDrawCursor(boolean draw) {
+        if (drawCursor != draw) {
+            drawCursor = draw;
+            invalidate();
+        }
+    }
+
+    /** While our own taps are being sent, finger touches landing here are ours: ignore them. */
+    public void setIgnoreFingers(boolean ignore) { ignoreFingers = ignore; }
 
     public void setCursorVisible(boolean v) {
         if (cursorVisible != v) {
@@ -111,7 +147,7 @@ public class OverlayView extends View {
 
     @Override
     public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) {
-        return nullIcon;
+        return currentIcon;
     }
 
     @Override
@@ -124,7 +160,7 @@ public class OverlayView extends View {
             fxPaint.setAlpha(Math.round((1f - fxProgress) * 255));
             canvas.drawCircle(fxX - loc[0], fxY - loc[1], d * (6f + 26f * fxProgress), fxPaint);
         }
-        if (cursorVisible && cursor != null && hasPosition()) {
+        if (drawCursor && cursorVisible && cursor != null && hasPosition()) {
             canvas.drawBitmap(cursor, cx - loc[0] - hotX, cy - loc[1] - hotY, bmpPaint);
         }
     }
@@ -186,6 +222,12 @@ public class OverlayView extends View {
         float x = sx(e), y = sy(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                if (ignoreFingers && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) {
+                    tracking = false;
+                    touchSecondary = false;
+                    touchTertiary = false;
+                    return true;
+                }
                 int bs = e.getButtonState();
                 touchSecondary = (bs & MotionEvent.BUTTON_SECONDARY) != 0;
                 touchTertiary = !touchSecondary && (bs & MotionEvent.BUTTON_TERTIARY) != 0;

@@ -22,6 +22,7 @@ public final class Prefs {
     public static final String K_MODE = "mode";
     public static final String K_HOTSPOT_CENTER = "hotspot_center";
     public static final String K_CUSTOM_VER = "custom_ver";
+    public static final String K_NATIVE = "native_pointer";
 
     public static final String MODE_AUTO = "auto";
     public static final String MODE_MOUSE = "mouse";
@@ -49,6 +50,7 @@ public final class Prefs {
     public static int toggleKey(SharedPreferences sp) { return sp.getInt(K_TOGGLE_KEY, KeyEvent.KEYCODE_MENU); }
     public static String mode(SharedPreferences sp) { return sp.getString(K_MODE, MODE_AUTO); }
     public static boolean hotspotCenter(SharedPreferences sp) { return sp.getBoolean(K_HOTSPOT_CENTER, false); }
+    public static boolean nativePointer(SharedPreferences sp) { return sp.getBoolean(K_NATIVE, true); }
 
     public static String keyName(int code) {
         String s = KeyEvent.keyCodeToString(code);
