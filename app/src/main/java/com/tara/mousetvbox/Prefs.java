@@ -24,6 +24,7 @@ public final class Prefs {
     public static final String K_CUSTOM_VER = "custom_ver";
     public static final String K_NATIVE = "native_pointer";
     public static final String K_HIDE_SECS = "hide_secs";
+    public static final String K_DOUBLE_CLICK = "double_click";
     public static final int[] HIDE_CHOICES = {0, 3, 5, 10, 30};
 
     public static final String MODE_AUTO = "auto";
@@ -55,6 +56,8 @@ public final class Prefs {
     public static boolean nativePointer(SharedPreferences sp) { return sp.getBoolean(K_NATIVE, true); }
     /** Seconds without movement before the cursor hides; 0 = never. */
     public static int hideSecs(SharedPreferences sp) { return sp.getInt(K_HIDE_SECS, 5); }
+    /** Off = one click (default). On = every click becomes a double click. */
+    public static boolean doubleClick(SharedPreferences sp) { return sp.getBoolean(K_DOUBLE_CLICK, false); }
 
     public static String keyName(int code) {
         String s = KeyEvent.keyCodeToString(code);

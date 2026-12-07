@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
         bindSwitch(R.id.swAccel, Prefs.K_ACCEL, Prefs.accel(sp));
         bindSwitch(R.id.swHotspot, Prefs.K_HOTSPOT_CENTER, Prefs.hotspotCenter(sp));
         bindSwitch(R.id.swNative, Prefs.K_NATIVE, Prefs.nativePointer(sp));
+        bindSwitch(R.id.swDoubleClick, Prefs.K_DOUBLE_CLICK, Prefs.doubleClick(sp));
 
         bindSeek(R.id.sbSize, Prefs.K_SIZE, Prefs.SIZE_MIN, Prefs.sizeDp(sp));
         bindSeek(R.id.sbOpacity, Prefs.K_OPACITY, Prefs.OPACITY_MIN, Prefs.opacity(sp));

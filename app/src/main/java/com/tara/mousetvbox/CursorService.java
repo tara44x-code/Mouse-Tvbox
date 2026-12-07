@@ -321,6 +321,8 @@ public class CursorService extends AccessibilityService
             case Prefs.K_ACCEL:
             case Prefs.K_TOGGLE_KEY:
                 break;
+            case Prefs.K_DOUBLE_CLICK:
+                break;
             case Prefs.K_NATIVE:
                 applyState();
                 break;
@@ -428,8 +430,25 @@ public class CursorService extends AccessibilityService
 
     private void click(float x, float y, long holdMs) {
         if (Prefs.clickFx(sp)) view.showClick(x, y);
-        long dur = holdMs >= 500 ? Math.min(holdMs, 6000) : 40;
-        enqueue(buildTap(x, y, dur));
+        if (holdMs >= 500) {                       // long press stays a long press
+            enqueue(buildTap(x, y, Math.min(holdMs, 6000)));
+        } else if (Prefs.doubleClick(sp)) {
+            enqueue(buildDoubleTap(x, y));
+        } else {
+            enqueue(buildTap(x, y, 40));
+        }
+    }
+
+    /** Two quick taps in one gesture, so the app sees a real double click. */
+    private GestureDescription buildDoubleTap(float x, float y) {
+        Path p1 = new Path();
+        p1.moveTo(clampX(x), clampY(y));
+        Path p2 = new Path();
+        p2.moveTo(clampX(x), clampY(y));
+        return new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p1, 0, 40))
+                .addStroke(new GestureDescription.StrokeDescription(p2, 120, 40))
+                .build();
     }
 
     private void scroll(float x, float y, float v, float hz) {

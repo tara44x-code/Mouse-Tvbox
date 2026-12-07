@@ -168,6 +168,12 @@
                         android:layout_marginTop="10dp"
                         android:textColor="@color/text_dim"
                         android:textSize="13sp" />
+
+                    <Switch
+                        android:id="@+id/swDoubleClick"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/sw_double_click" />
                 </LinearLayout>
 
                 <!-- Auto hide -->
