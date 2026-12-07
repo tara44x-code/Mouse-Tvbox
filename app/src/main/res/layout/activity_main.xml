@@ -382,6 +382,30 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
+                <!-- Updates -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_update" />
+
+                    <TextView
+                        android:id="@+id/tvUpdateStatus"
+                        style="@style/Body"
+                        android:textColor="@color/text_dim"
+                        android:textSize="14sp" />
+
+                    <Switch
+                        android:id="@+id/swAutoUpdate"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_auto_update" />
+
+                    <Button
+                        android:id="@+id/btnCheckUpdate"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/btn_check_update" />
+                </LinearLayout>
+
                 <!-- Developer -->
                 <LinearLayout style="@style/Card">
                     <TextView style="@style/CardTitle" android:text="@string/card_dev" />

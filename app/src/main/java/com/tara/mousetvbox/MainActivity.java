@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
     private boolean learning;
     private float density;
 
+    private TextView tvUpdateStatus;
+    private boolean updateDialogShown;
     private TextView tvServiceStatus, tvMouseStatus, tvModeHint, tvToggleKey, tvSpeed, tvSize, tvOpacity;
     private ImageView ivPreview;
     private Button btnModeAuto, btnModeMouse, btnModeRemote, btnLearnKey;
@@ -99,6 +101,10 @@ public class MainActivity extends Activity {
         bindSwitch(R.id.swHotspot, Prefs.K_HOTSPOT_CENTER, Prefs.hotspotCenter(sp));
         bindSwitch(R.id.swNative, Prefs.K_NATIVE, Prefs.nativePointer(sp));
         bindSwitch(R.id.swDoubleClick, Prefs.K_DOUBLE_CLICK, Prefs.doubleClick(sp));
+        bindSwitch(R.id.swAutoUpdate, Updater.K_AUTO, Updater.autoEnabled(sp));
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus);
+        tvUpdateStatus.setText("الإصدار الحالي: " + Updater.currentName(this));
+        findViewById(R.id.btnCheckUpdate).setOnClickListener(v -> checkUpdate(true));
 
         bindSeek(R.id.sbSize, Prefs.K_SIZE, Prefs.SIZE_MIN, Prefs.sizeDp(sp));
         bindSeek(R.id.sbOpacity, Prefs.K_OPACITY, Prefs.OPACITY_MIN, Prefs.opacity(sp));
@@ -135,6 +141,98 @@ public class MainActivity extends Activity {
         buildHideRow();
         buildClickSpeedRow();
         refreshAll();
+
+        if (getIntent() != null && getIntent().getBooleanExtra(Updater.EXTRA_SHOW_UPDATE, false)) {
+            checkUpdate(true);
+        } else if (Updater.autoEnabled(sp)) {
+            checkUpdate(false);   // quiet check every time the app opens
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra(Updater.EXTRA_SHOW_UPDATE, false)) checkUpdate(true);
+    }
+
+    // ------------------------------------------------------------------ self update
+
+    private void checkUpdate(final boolean userAsked) {
+        if (userAsked) tvUpdateStatus.setText("جاري الفحص…");
+        new Thread(() -> {
+            Updater.Info info;
+            try {
+                info = Updater.fetchLatest();
+                Updater.markChecked(sp);
+            } catch (Exception e) {
+                info = null;
+            }
+            final Updater.Info result = info;
+            runOnUiThread(() -> onUpdateChecked(result, userAsked));
+        }).start();
+    }
+
+    private void onUpdateChecked(Updater.Info info, boolean userAsked) {
+        if (isFinishing()) return;
+        String cur = "الإصدار الحالي: " + Updater.currentName(this);
+        if (info == null) {
+            tvUpdateStatus.setText(cur);
+            if (userAsked) toast("ما كدرت أوصل لـ GitHub — تأكد من الإنترنت");
+            return;
+        }
+        if (!Updater.isNewer(this, info)) {
+            tvUpdateStatus.setText(cur + "  ✓ آخر إصدار");
+            if (userAsked) toast("عندك آخر إصدار ✓");
+            return;
+        }
+        tvUpdateStatus.setText(cur + "\nيتوفر إصدار جديد: " + info.name);
+        if (updateDialogShown && !userAsked) return;
+        updateDialogShown = true;
+        String notes = info.notes == null || info.notes.isEmpty() ? "" : "\n\n" + info.notes;
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("تحديث جديد: " + info.name)
+                .setMessage("عندك " + Updater.currentName(this) + notes)
+                .setPositiveButton("تحديث الآن", (d, w) -> downloadAndInstall(info))
+                .setNegativeButton("لاحقاً", null)
+                .show();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void downloadAndInstall(final Updater.Info info) {
+        final android.app.ProgressDialog pd = new android.app.ProgressDialog(this,
+                android.R.style.Theme_Material_Dialog_Alert);
+        pd.setTitle("جاري تنزيل التحديث");
+        pd.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        pd.setMax(100);
+        pd.setCancelable(false);
+        pd.show();
+        new Thread(() -> {
+            boolean ok;
+            try {
+                Updater.download(this, info.apkUrl, pct -> runOnUiThread(() -> pd.setProgress(pct)));
+                ok = true;
+            } catch (Exception e) {
+                ok = false;
+            }
+            final boolean done = ok;
+            runOnUiThread(() -> {
+                try { pd.dismiss(); } catch (RuntimeException ignored) { }
+                if (isFinishing()) return;
+                if (!done) {
+                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                            .setTitle("ما كمل التنزيل")
+                            .setMessage("تكدر تعيد المحاولة، أو تنزّله من صفحة الإصدارات:\n" + Updater.RELEASES_PAGE)
+                            .setPositiveButton("إعادة", (d, w) -> downloadAndInstall(info))
+                            .setNegativeButton("إغلاق", null)
+                            .show();
+                    return;
+                }
+                if (!Updater.install(this)) {
+                    toast("فعّل (السماح بتنصيب التطبيقات) لـ Mouse Tvbox وارجع اضغط تحديث");
+                }
+            });
+        }).start();
     }
 
     @Override

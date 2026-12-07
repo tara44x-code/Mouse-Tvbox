@@ -150,7 +150,17 @@ public class CursorService extends AccessibilityService
         reloadCursor();
         applyState();
         poke();
+        h.postDelayed(updateTick, 60_000);
     }
+
+    /** Looks for a new version (at most once a day; see Updater). */
+    private final Runnable updateTick = new Runnable() {
+        @Override
+        public void run() {
+            Updater.backgroundCheck(CursorService.this);
+            h.postDelayed(this, 6L * 60 * 60 * 1000);
+        }
+    };
 
     /** Any mouse or remote activity: show the cursor and restart the hide timer. */
     private void poke() {
@@ -345,8 +355,17 @@ public class CursorService extends AccessibilityService
             case Prefs.K_HIDE_SECS:
                 poke();
                 break;
-            default:
+            case Prefs.K_CURSOR:
+            case Prefs.K_SIZE:
+            case Prefs.K_OPACITY:
+            case Prefs.K_COLOR:
+            case Prefs.K_GLOW:
+            case Prefs.K_CLICK_FX:
+            case Prefs.K_HOTSPOT_CENTER:
+            case Prefs.K_CUSTOM_VER:
                 reloadCursor();
+                break;
+            default:
                 break;
         }
     }

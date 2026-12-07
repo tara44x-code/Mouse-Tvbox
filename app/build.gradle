@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// Version comes from the GitHub build number, so the app can tell when a newer release exists.
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
 android {
     namespace 'com.tara.mousetvbox'
     compileSdk 34
@@ -10,8 +13,8 @@ android {
         applicationId 'com.tara.mousetvbox'
         minSdk 24          // Android 7.0
         targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        versionCode Math.max(6, runNumber)
+        versionName "1.0." + runNumber
     }
 
     // One fixed key so every new build installs over the old one (no uninstall needed).

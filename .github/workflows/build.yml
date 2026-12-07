@@ -37,7 +37,6 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Mouse Tvbox v1.0.${{ github.run_number }}
-          body: |
-            نزّل ملف **MouseTvbox.apk** من الأسفل ونصّبه على جهاز TV box.
+          body: ${{ github.event.head_commit.message }}
           files: MouseTvbox.apk
           make_latest: true
