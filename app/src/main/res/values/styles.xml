@@ -18,6 +18,7 @@
         <item name="android:orientation">vertical</item>
         <item name="android:padding">16dp</item>
         <item name="android:background">@drawable/bg_card</item>
+        <item name="android:tag">card</item>
     </style>
 
     <style name="CardTitle">
@@ -29,6 +30,7 @@
         <item name="android:textStyle">bold</item>
         <item name="android:shadowColor">@color/neon_cyan</item>
         <item name="android:shadowRadius">10</item>
+        <item name="android:tag">title</item>
     </style>
 
     <style name="Body">

@@ -18,6 +18,10 @@ import android.view.PointerIcon;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.content.Intent;
+import android.media.AudioManager;
+
+import java.util.Set;
 
 import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
@@ -62,6 +66,10 @@ public class CursorService extends AccessibilityService
     private final Runnable idleHide = new Runnable() {
         @Override
         public void run() {
+            if (view != null && view.isMenuOpen()) {   // never hide while the quick menu is up
+                h.postDelayed(this, 2000);
+                return;
+            }
             idleHidden = true;
             applyState();
         }
@@ -170,11 +178,44 @@ public class CursorService extends AccessibilityService
             applyState();
         }
         int secs = Prefs.hideSecs(sp);
+        if (inHideApp) secs = secs > 0 ? Math.min(secs, 2) : 2;   // video apps: hide fast
         if (secs > 0) h.postDelayed(idleHide, secs * 1000L);
     }
 
+    // ------------------------------------------------------------------ per-app hiding
+
+    private Set<String> hideApps;
+    private boolean inHideApp;
+    private String foregroundPkg;
+
     @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) { }
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event == null || sp == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence p = event.getPackageName();
+        if (p == null) return;
+        String pkg = p.toString();
+        // system pop-ups (volume bar, notifications) are not a new app
+        if (pkg.equals("com.android.systemui")) return;
+        if (pkg.equals(foregroundPkg)) return;
+        foregroundPkg = pkg;
+        updateHideApp(true);
+    }
+
+    private void updateHideApp(boolean appChanged) {
+        if (view == null) return;
+        if (hideApps == null) hideApps = Prefs.hideApps(sp);
+        boolean now = foregroundPkg != null && hideApps.contains(foregroundPkg);
+        if (now != inHideApp || appChanged) {
+            inHideApp = now;
+            h.removeCallbacks(idleHide);
+            if (inHideApp && !view.isMenuOpen()) {
+                h.postDelayed(idleHide, 700);           // entering a video app: hide right away
+            } else if (!idleHidden) {
+                int secs = Prefs.hideSecs(sp);
+                if (secs > 0) h.postDelayed(idleHide, secs * 1000L);
+            }
+        }
+    }
 
     @Override
     public void onInterrupt() { }
@@ -273,6 +314,7 @@ public class CursorService extends AccessibilityService
         int alpha = Math.max(0, Math.min(255, Math.round(Prefs.opacity(sp) * 2.55f)));
         view.setCursor(cur.bitmap, cur.hotX, cur.hotY, alpha);
         view.setFxColor(Prefs.color(sp));
+        view.setTrailMs(Prefs.TRAIL_MS[Prefs.trail(sp)]);
         icons = buildIcons(cur, alpha);
         appliedIcon = null;         // force applyState to push the new pointer
         view.setNativeIcon(null);
@@ -354,6 +396,13 @@ public class CursorService extends AccessibilityService
                 break;
             case Prefs.K_HIDE_SECS:
                 poke();
+                break;
+            case Prefs.K_HIDE_APPS:
+                hideApps = Prefs.hideApps(sp);
+                updateHideApp(false);
+                break;
+            case Prefs.K_TRAIL:
+                view.setTrailMs(Prefs.TRAIL_MS[Prefs.trail(sp)]);
                 break;
             case Prefs.K_CURSOR:
             case Prefs.K_SIZE:
@@ -476,7 +525,7 @@ public class CursorService extends AccessibilityService
     }
 
     private GestureDescription buildScroll(float x, float y, float v, float hz) {
-        float step = Math.min(screen.x, screen.y) * 0.16f;
+        float step = Math.min(screen.x, screen.y) * 0.16f * (Prefs.scrollSpeed(sp) / 5f);
         float sx = Math.max(screen.x * 0.15f, Math.min(screen.x * 0.85f, x));
         float sy = Math.max(screen.y * 0.25f, Math.min(screen.y * 0.75f, y));
         float dy = Math.max(-screen.y * 0.45f, Math.min(screen.y * 0.45f, v * step));
@@ -485,7 +534,7 @@ public class CursorService extends AccessibilityService
         p.moveTo(sx, sy);
         p.lineTo(clampX(sx + dx), clampY(sy + dy));
         return new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, 220))
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, Prefs.scrollSmooth(sp) ? 420 : 220))
                 .build();
     }
 
@@ -536,6 +585,10 @@ public class CursorService extends AccessibilityService
     @Override
     public void onMouseScroll(float x, float y, float vertical, float horizontal) {
         poke();
+        if (Prefs.scrollReverse(sp)) {
+            vertical = -vertical;
+            horizontal = -horizontal;
+        }
         scroll(x, y, vertical, horizontal);
     }
 
@@ -575,12 +628,61 @@ public class CursorService extends AccessibilityService
         int code = e.getKeyCode();
         int toggle = Prefs.toggleKey(sp);
 
+        // Quick menu open: the remote drives it.
+        if (view.isMenuOpen()) {
+            if (code == toggle && toggle != 0) {
+                if (e.getAction() == KeyEvent.ACTION_UP) {
+                    if (toggleHeldForMenu) toggleHeldForMenu = false;
+                    else view.closeMenu();
+                }
+                return true;
+            }
+            if (e.getAction() != KeyEvent.ACTION_DOWN) {
+                return isMenuKey(code);
+            }
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    view.menuRotate(-1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    view.menuRotate(1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    view.menuPick();
+                    return true;
+                case KeyEvent.KEYCODE_BACK:
+                case KeyEvent.KEYCODE_ESCAPE:
+                    view.closeMenu();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         if (toggle != 0 && code == toggle) {
-            if (e.getAction() == KeyEvent.ACTION_UP) {
-                poke();
-                remoteActive = !remoteActive;
-                if (remoteActive && !view.hasPosition()) view.setCursorPos(screen.x / 2f, screen.y / 2f);
-                applyState();
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (e.getRepeatCount() == 0) {
+                    toggleDownTime = e.getEventTime();
+                    toggleHeldForMenu = false;
+                } else if (!toggleHeldForMenu && e.getEventTime() - toggleDownTime >= 500) {
+                    openQuickMenu();                     // hold the button = quick menu
+                }
+            } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                if (toggleHeldForMenu) {
+                    toggleHeldForMenu = false;
+                } else if (e.getEventTime() - toggleDownTime >= 600) {
+                    openQuickMenu();                     // remotes that do not repeat keys
+                    toggleHeldForMenu = false;
+                } else {
+                    poke();
+                    remoteActive = !remoteActive;
+                    if (remoteActive && !view.hasPosition()) view.setCursorPos(screen.x / 2f, screen.y / 2f);
+                    applyState();
+                }
             }
             return true;
         }
@@ -625,6 +727,47 @@ public class CursorService extends AccessibilityService
                 return true;
             default:
                 return false;
+        }
+    }
+
+    private long toggleDownTime;
+    private boolean toggleHeldForMenu;
+
+    private static boolean isMenuKey(int code) {
+        return code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_BACK
+                || code == KeyEvent.KEYCODE_ESCAPE;
+    }
+
+    private void openQuickMenu() {
+        toggleHeldForMenu = true;
+        poke();
+        view.openMenu(view.hasPosition() ? view.getCursorX() : -1, view.hasPosition() ? view.getCursorY() : -1);
+    }
+
+    // ------------------------------------------------------------------ quick menu actions
+
+    @Override
+    public void onMenuAction(int index) {
+        poke();
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        switch (index) {
+            case 0: performGlobalAction(GLOBAL_ACTION_BACK); break;
+            case 1: performGlobalAction(GLOBAL_ACTION_HOME); break;
+            case 2: performGlobalAction(GLOBAL_ACTION_RECENTS); break;
+            case 3: performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS); break;
+            case 4: if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); break;
+            case 5: if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); break;
+            case 6: if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); break;
+            case 7: {
+                Intent i = new Intent(this, MainActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                try { startActivity(i); } catch (RuntimeException ignored) { }
+                break;
+            }
+            default: break;
         }
     }
 

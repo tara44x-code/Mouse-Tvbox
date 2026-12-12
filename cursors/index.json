@@ -1,0 +1,89 @@
+{
+ "version": 1,
+ "cursors": [
+  {
+   "id": "neon_cyan_3d",
+   "name": "نيون أزرق 3D",
+   "file": "neon_cyan_3d.cur",
+   "preview": "neon_cyan_3d.png",
+   "animated": false
+  },
+  {
+   "id": "ice_3d",
+   "name": "ثلجي 3D",
+   "file": "ice_3d.cur",
+   "preview": "ice_3d.png",
+   "animated": false
+  },
+  {
+   "id": "gold_3d",
+   "name": "ذهبي 3D",
+   "file": "gold_3d.cur",
+   "preview": "gold_3d.png",
+   "animated": false
+  },
+  {
+   "id": "fire_3d",
+   "name": "ناري 3D",
+   "file": "fire_3d.cur",
+   "preview": "fire_3d.png",
+   "animated": false
+  },
+  {
+   "id": "emerald_3d",
+   "name": "زمردي 3D",
+   "file": "emerald_3d.cur",
+   "preview": "emerald_3d.png",
+   "animated": false
+  },
+  {
+   "id": "violet_3d",
+   "name": "بنفسجي 3D",
+   "file": "violet_3d.cur",
+   "preview": "violet_3d.png",
+   "animated": false
+  },
+  {
+   "id": "carbon_3d",
+   "name": "كاربون",
+   "file": "carbon_3d.cur",
+   "preview": "carbon_3d.png",
+   "animated": false
+  },
+  {
+   "id": "glass",
+   "name": "زجاجي",
+   "file": "glass.cur",
+   "preview": "glass.png",
+   "animated": false
+  },
+  {
+   "id": "hand",
+   "name": "يد تأشير",
+   "file": "hand.cur",
+   "preview": "hand.png",
+   "animated": false
+  },
+  {
+   "id": "spinner",
+   "name": "حلقة دوّارة",
+   "file": "spinner.ani",
+   "preview": "spinner.png",
+   "animated": true
+  },
+  {
+   "id": "pulse",
+   "name": "نقطة نابضة",
+   "file": "pulse.ani",
+   "preview": "pulse.png",
+   "animated": true
+  },
+  {
+   "id": "rainbow",
+   "name": "سهم ملوّن",
+   "file": "rainbow.ani",
+   "preview": "rainbow.png",
+   "animated": true
+  }
+ ]
+}

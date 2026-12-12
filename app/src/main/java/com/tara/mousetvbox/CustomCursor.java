@@ -28,7 +28,7 @@ public final class CustomCursor {
 
     private CustomCursor() {}
 
-    private static File dir(Context c) { return new File(c.getFilesDir(), "custom"); }
+    public static File dir(Context c) { return new File(c.getFilesDir(), "custom"); }
 
     private static File legacy(Context c) { return new File(c.getFilesDir(), "custom_cursor.png"); }
 

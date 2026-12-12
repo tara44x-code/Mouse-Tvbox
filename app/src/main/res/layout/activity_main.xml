@@ -40,6 +40,7 @@
                     android:layout_height="wrap_content"
                     android:shadowColor="@color/neon_cyan"
                     android:shadowRadius="18"
+                    android:tag="title"
                     android:text="@string/app_name"
                     android:textColor="@color/neon_cyan"
                     android:textSize="30sp"
@@ -211,6 +212,13 @@
                         android:text="@string/hide_hint"
                         android:textColor="@color/text_dim"
                         android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btnHideApps"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/btn_hide_apps" />
                 </LinearLayout>
 
                 <!-- Remote -->
@@ -251,6 +259,29 @@
                         android:layout_marginTop="6dp"
                         android:text="@string/sw_accel" />
                 </LinearLayout>
+
+                <!-- Wheel -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_wheel" />
+
+                    <TextView android:id="@+id/tvScrollSpeed" style="@style/Body" />
+
+                    <SeekBar
+                        android:id="@+id/sbScrollSpeed"
+                        style="@style/NeonSeek"
+                        android:max="9" />
+
+                    <Switch
+                        android:id="@+id/swScrollReverse"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_scroll_reverse" />
+
+                    <Switch
+                        android:id="@+id/swScrollSmooth"
+                        style="@style/NeonSwitch"
+                        android:text="@string/sw_scroll_smooth" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- ================= Column 2 ================= -->
@@ -278,10 +309,18 @@
                             android:padding="4dp" />
                     </HorizontalScrollView>
 
+                    <Button
+                        android:id="@+id/btnOpenGallery"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/btn_open_gallery"
+                        android:textStyle="bold" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <Button
@@ -368,6 +407,18 @@
                         android:id="@+id/swClickFx"
                         style="@style/NeonSwitch"
                         android:text="@string/sw_click_fx" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/trail_title" />
+
+                    <LinearLayout
+                        android:id="@+id/trailRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal" />
                 </LinearLayout>
 
                 <!-- Help -->
@@ -404,6 +455,50 @@
                         android:layout_width="match_parent"
                         android:layout_marginTop="8dp"
                         android:text="@string/btn_check_update" />
+                </LinearLayout>
+
+                <!-- Backup -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_backup" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:text="@string/backup_hint"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnBackupSave"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_backup_save" />
+
+                        <Button
+                            android:id="@+id/btnBackupRestore"
+                            style="@style/NeonButton"
+                            android:layout_width="0dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/btn_backup_restore" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Theme -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_theme" />
+
+                    <LinearLayout
+                        android:id="@+id/themeRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
                 </LinearLayout>
 
                 <!-- Developer -->

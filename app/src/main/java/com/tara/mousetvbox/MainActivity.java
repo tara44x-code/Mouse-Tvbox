@@ -22,7 +22,13 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.os.Environment;
 import android.widget.Button;
+import android.widget.ScrollView;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -32,7 +38,14 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.TreeMap;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -43,6 +56,11 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final int REQ_PICK = 41;
+    private static final int REQ_BACKUP_SAVE = 51, REQ_BACKUP_OPEN = 52, REQ_STORAGE = 53;
+    private static final int DIALOG = android.R.style.Theme_Material_Dialog_Alert;
+    private int pendingLegacy;
+    private final List<Button> trailButtons = new ArrayList<>();
+    private final List<Button> themeButtons = new ArrayList<>();
     private static final int[] NEON_COLORS = {
             0xFF00E5FF, 0xFFFF00E5, 0xFF39FF14, 0xFFFFE600, 0xFFFF6A00,
             0xFFFF1744, 0xFFB026FF, 0xFF2979FF, 0xFFFFFFFF
@@ -140,6 +158,24 @@ public class MainActivity extends Activity {
         buildColorRow();
         buildHideRow();
         buildClickSpeedRow();
+        buildChoiceRow(R.id.trailRow, new String[]{"بدون", "قصير", "متوسط", "طويل"},
+                new int[]{0, 1, 2, 3}, Prefs.K_TRAIL, trailButtons, false);
+        buildChoiceRow(R.id.themeRow, Theme.NAMES, new int[]{0, 1, 2, 3, 4},
+                Theme.K_THEME, themeButtons, true);
+
+        bindSeek(R.id.sbScrollSpeed, Prefs.K_SCROLL_SPEED, 1, Prefs.scrollSpeed(sp));
+        bindSwitch(R.id.swScrollReverse, Prefs.K_SCROLL_REVERSE, Prefs.scrollReverse(sp));
+        bindSwitch(R.id.swScrollSmooth, Prefs.K_SCROLL_SMOOTH, Prefs.scrollSmooth(sp));
+        findViewById(R.id.btnOpenGallery).setOnClickListener(v -> showGallery());
+        findViewById(R.id.btnHideApps).setOnClickListener(v -> chooseHideApps());
+        findViewById(R.id.btnBackupSave).setOnClickListener(v -> saveBackup());
+        findViewById(R.id.btnBackupRestore).setOnClickListener(v -> restoreBackup());
+
+        // colour theme for the whole screen
+        View root = findViewById(R.id.scroll);
+        root.setBackground(Theme.background(sp));
+        Theme.apply(this, sp, root);
+        for (int i = 0; i < themeButtons.size(); i++) themeButtons.get(i).setTextColor(Theme.primaryOf(i));
         refreshAll();
 
         if (getIntent() != null && getIntent().getBooleanExtra(Updater.EXTRA_SHOW_UPDATE, false)) {
@@ -298,7 +334,7 @@ public class MainActivity extends Activity {
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setBackgroundResource(R.drawable.bg_tile);
+            tile.setBackground(Theme.tile(this, sp));
             tile.setFocusable(true);
             tile.setClickable(true);
             tile.setPadding(dp(10), dp(10), dp(10), dp(8));
@@ -407,6 +443,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** A row of buttons where exactly one is chosen (saved as an int setting). */
+    private void buildChoiceRow(int rowId, String[] labels, int[] values, final String key,
+                                List<Button> into, final boolean recreateOnPick) {
+        LinearLayout row = findViewById(rowId);
+        row.removeAllViews();
+        into.clear();
+        for (int i = 0; i < labels.length; i++) {
+            final int val = values[i];
+            Button b = new Button(this, null, 0, R.style.NeonButton);
+            b.setText(labels[i]);
+            b.setTag(val);
+            b.setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.setMarginStart(dp(6));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                if (sp.getInt(key, 0) == val) return;
+                sp.edit().putInt(key, val).apply();
+                if (recreateOnPick) recreate(); else refreshAll();
+            });
+            row.addView(b);
+            into.add(b);
+        }
+    }
+
     private void buildClickSpeedRow() {
         LinearLayout row = findViewById(R.id.clickSpeedRow);
         row.removeAllViews();
@@ -443,6 +504,10 @@ public class MainActivity extends Activity {
         for (Button b : hideButtons) b.setSelected(((Integer) b.getTag()) == hide);
         int speed = Prefs.clickSpeed(sp);
         for (Button b : speedButtons) b.setSelected(((Integer) b.getTag()) == speed);
+        int trail = Prefs.trail(sp);
+        for (Button b : trailButtons) b.setSelected(((Integer) b.getTag()) == trail);
+        int theme = Theme.index(sp);
+        for (Button b : themeButtons) b.setSelected(((Integer) b.getTag()) == theme);
         String m = Prefs.mode(sp);
         btnModeAuto.setSelected(Prefs.MODE_AUTO.equals(m));
         btnModeMouse.setSelected(Prefs.MODE_MOUSE.equals(m));
@@ -460,6 +525,8 @@ public class MainActivity extends Activity {
         tvSize.setText("الحجم: " + Prefs.sizeDp(sp) + " dp");
         tvOpacity.setText("الوضوح: " + Prefs.opacity(sp) + "%");
         tvSpeed.setText("سرعة المؤشر بالريموت: " + Prefs.speed(sp));
+        TextView tvScroll = findViewById(R.id.tvScrollSpeed);
+        tvScroll.setText("سرعة التمرير: " + Prefs.scrollSpeed(sp) + (Prefs.scrollSpeed(sp) == 5 ? " (عادي)" : ""));
         int k = Prefs.toggleKey(sp);
         tvToggleKey.setText("زر الإظهار/الإخفاء: " + Prefs.keyName(k));
         if (!learning) btnLearnKey.setText(R.string.btn_learn);
@@ -634,6 +701,36 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if ((requestCode == REQ_BACKUP_SAVE || requestCode == REQ_BACKUP_OPEN)
+                && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            final Uri u = data.getData();
+            if (requestCode == REQ_BACKUP_SAVE) {
+                new Thread(() -> {
+                    boolean ok;
+                    try (OutputStream os = getContentResolver().openOutputStream(u)) {
+                        if (os == null) throw new java.io.IOException();
+                        Backup.write(this, os);
+                        ok = true;
+                    } catch (Exception e) {
+                        ok = false;
+                    }
+                    final boolean done = ok;
+                    runOnUiThread(() -> toast(done ? "انحفظت النسخة ✓" : "ما كدرت أحفظ النسخة"));
+                }).start();
+            } else {
+                new Thread(() -> {
+                    boolean ok;
+                    try (InputStream in = getContentResolver().openInputStream(u)) {
+                        ok = in != null && Backup.read(this, in);
+                    } catch (Exception e) {
+                        ok = false;
+                    }
+                    final boolean done = ok;
+                    runOnUiThread(() -> onRestored(done));
+                }).start();
+            }
+            return;
+        }
         if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         final Uri uri = data.getData();
         toast("جاري تحميل الصورة…");
@@ -727,6 +824,258 @@ public class MainActivity extends Activity {
             if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("github", url));
             toast("ما كو متصفح — انتسخ الرابط: " + url);
         }
+    }
+
+    // ------------------------------------------------------------------ gallery
+
+    private void showGallery() {
+        final AlertDialog loading = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("معرض المؤشرات")
+                .setMessage("جاري التحميل…")
+                .setNegativeButton("إغلاق", null)
+                .show();
+        new Thread(() -> {
+            List<Gallery.Item> items;
+            try {
+                items = Gallery.fetchIndex();
+            } catch (Exception e) {
+                items = null;
+            }
+            final List<Gallery.Item> res = items;
+            runOnUiThread(() -> {
+                try { loading.dismiss(); } catch (RuntimeException ignored) { }
+                if (isFinishing()) return;
+                if (res == null || res.isEmpty()) {
+                    toast("ما كدرت أفتح المعرض — تأكد من الإنترنت");
+                    return;
+                }
+                buildGalleryDialog(res);
+            });
+        }).start();
+    }
+
+    private void buildGalleryDialog(final List<Gallery.Item> items) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), dp(10), dp(14), dp(4));
+        sv.addView(col);
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        final List<ImageView> images = new ArrayList<>();
+        LinearLayout row = null;
+        for (int i = 0; i < items.size(); i++) {
+            if (i % 4 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                col.addView(row);
+            }
+            final Gallery.Item it = items.get(i);
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setFocusable(true);
+            tile.setClickable(true);
+            tile.setBackground(Theme.tile(this, sp));
+            tile.setPadding(dp(8), dp(10), dp(8), dp(8));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(104), dp(112));
+            tlp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(60)));
+            images.add(iv);
+            TextView tv = new TextView(this);
+            tv.setText(it.animated ? it.name + " ▶" : it.name);
+            tv.setTextColor(0xFFE6E9FF);
+            tv.setTextSize(12);
+            tv.setGravity(Gravity.CENTER);
+            tv.setSingleLine(true);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            llp.topMargin = dp(6);
+            tile.addView(tv, llp);
+            tile.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                toast("جاري تنزيل " + it.name + "…");
+                new Thread(() -> {
+                    final ImageImporter.Outcome o = ImageImporter.importUrl(this, Gallery.fileUrl(it));
+                    runOnUiThread(() -> onImported(o));
+                }).start();
+            });
+            row.addView(tile, tlp);
+        }
+
+        holder[0] = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("معرض المؤشرات (" + items.size() + ")")
+                .setView(sv)
+                .setNegativeButton("إغلاق", null)
+                .show();
+
+        new Thread(() -> {
+            for (int i = 0; i < items.size(); i++) {
+                final Bitmap b = Gallery.fetchPreview(items.get(i));
+                final ImageView iv = images.get(i);
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            }
+        }).start();
+    }
+
+    // ------------------------------------------------------------------ hide in apps
+
+    private void chooseHideApps() {
+        toast("جاري جلب التطبيقات…");
+        new Thread(() -> {
+            PackageManager pm = getPackageManager();
+            TreeMap<String, String> byLabel = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            String[] cats = {Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER};
+            for (String cat : cats) {
+                Intent q = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+                List<ResolveInfo> list;
+                try {
+                    list = pm.queryIntentActivities(q, 0);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                for (ResolveInfo ri : list) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg.equals(getPackageName())) continue;
+                    String label = String.valueOf(ri.loadLabel(pm));
+                    if (!byLabel.containsValue(pkg)) byLabel.put(label + " ", pkg);
+                }
+            }
+            runOnUiThread(() -> showHideAppsDialog(byLabel));
+        }).start();
+    }
+
+    private void showHideAppsDialog(TreeMap<String, String> byLabel) {
+        if (isFinishing()) return;
+        if (byLabel.isEmpty()) {
+            toast("ما لكيت تطبيقات");
+            return;
+        }
+        final String[] labels = new String[byLabel.size()];
+        final String[] pkgs = new String[byLabel.size()];
+        final boolean[] checked = new boolean[byLabel.size()];
+        final Set<String> current = Prefs.hideApps(sp);
+        int i = 0;
+        for (java.util.Map.Entry<String, String> e : byLabel.entrySet()) {
+            labels[i] = e.getKey().trim();
+            pkgs[i] = e.getValue();
+            checked[i] = current.contains(e.getValue());
+            i++;
+        }
+        new AlertDialog.Builder(this, DIALOG)
+                .setTitle("يختفي المؤشر بهاي التطبيقات")
+                .setMultiChoiceItems(labels, checked, (d, which, on) -> checked[which] = on)
+                .setPositiveButton("حفظ", (d, w) -> {
+                    Set<String> set = new HashSet<>(current);
+                    for (int k = 0; k < pkgs.length; k++) {
+                        if (checked[k]) set.add(pkgs[k]); else set.remove(pkgs[k]);
+                    }
+                    sp.edit().putStringSet(Prefs.K_HIDE_APPS, set).apply();
+                    toast("انحفظ ✓");
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ backup
+
+    private void saveBackup() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.putExtra(Intent.EXTRA_TITLE, Backup.FILE_NAME);
+        if (i.resolveActivity(getPackageManager()) != null) {
+            try {
+                startActivityForResult(i, REQ_BACKUP_SAVE);
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        legacyBackup(1);
+    }
+
+    private void restoreBackup() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        if (i.resolveActivity(getPackageManager()) != null) {
+            try {
+                startActivityForResult(i, REQ_BACKUP_OPEN);
+                return;
+            } catch (RuntimeException ignored) { }
+        }
+        legacyBackup(2);
+    }
+
+    /** No file picker on the device: use Download/MouseTvbox-backup.zip (needs storage permission). */
+    private void legacyBackup(int action) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            toast("ما كو مدير ملفات بالجهاز");
+            return;
+        }
+        if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            pendingLegacy = action;
+            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        runLegacy(action);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_STORAGE) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) runLegacy(pendingLegacy);
+        else toast("لازم توافق على إذن التخزين حتى أحفظ النسخة");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void runLegacy(int action) {
+        final File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        final File f = new File(dir, Backup.FILE_NAME);
+        if (action == 1) {
+            new Thread(() -> {
+                boolean ok;
+                try {
+                    //noinspection ResultOfMethodCallIgnored
+                    dir.mkdirs();
+                    try (OutputStream os = new FileOutputStream(f)) {
+                        Backup.write(this, os);
+                    }
+                    ok = true;
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean done = ok;
+                runOnUiThread(() -> toast(done ? "انحفظت بـ Download/" + Backup.FILE_NAME : "ما كدرت أحفظ النسخة"));
+            }).start();
+        } else {
+            if (!f.exists()) {
+                toast("ما لكيت Download/" + Backup.FILE_NAME);
+                return;
+            }
+            new Thread(() -> {
+                boolean ok;
+                try (InputStream in = new FileInputStream(f)) {
+                    ok = Backup.read(this, in);
+                } catch (Exception e) {
+                    ok = false;
+                }
+                final boolean done = ok;
+                runOnUiThread(() -> onRestored(done));
+            }).start();
+        }
+    }
+
+    private void onRestored(boolean ok) {
+        if (!ok) {
+            toast("هذا الملف مو نسخة Mouse Tvbox");
+            return;
+        }
+        toast("رجعت إعداداتك ✓");
+        recreate();
     }
 
     private void toast(String s) {
