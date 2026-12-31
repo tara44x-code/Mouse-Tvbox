@@ -281,6 +281,23 @@ public final class EffectPacks {
         return pack;
     }
 
+    /** A picture for the gallery: the resting character, else a click or trail frame. */
+    public static Bitmap cover(File dir) {
+        EffectPack p = load(dir);
+        if (p == null) return null;
+        List<EffectPack.Seq> order = new ArrayList<>();
+        if (p.idle != null) order.add(new EffectPack.Seq(p.idle.frames, p.idle.count, 0));
+        if (p.left != null) order.add(new EffectPack.Seq(p.left.frames, Math.max(1, p.left.count / 2), 0));
+        if (p.right != null) order.add(new EffectPack.Seq(p.right.frames, Math.max(1, p.right.count / 2), 0));
+        for (EffectPack.Kind k : p.kinds) order.add(new EffectPack.Seq(k.frames, 1, 0));
+        for (EffectPack.Seq s : order) {
+            int i = s.frames.equals(p.idle != null ? p.idle.frames : "") ? 1 : s.count;
+            Bitmap b = BitmapFactory.decodeFile(new File(dir, "frames/" + EffectPack.frameFile(s.frames, i)).getAbsolutePath());
+            if (b != null) return b;
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ pictures for the engine
 
     /** Decoded, resized pictures of a pack. Missing frames are left out. */

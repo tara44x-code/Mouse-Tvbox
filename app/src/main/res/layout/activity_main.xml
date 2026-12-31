@@ -435,30 +435,9 @@
                 <LinearLayout style="@style/Card">
                     <TextView style="@style/CardTitle" android:text="@string/card_fx" />
 
-                    <TextView
-                        android:id="@+id/tvFxPack"
-                        style="@style/Body"
-                        android:textStyle="bold" />
-
-                    <Button
-                        android:id="@+id/btnFxGallery"
-                        style="@style/NeonButton"
-                        android:layout_width="match_parent"
-                        android:layout_marginTop="10dp"
-                        android:text="@string/btn_fx_gallery"
-                        android:textStyle="bold" />
-
-                    <Button
-                        android:id="@+id/btnFxMine"
-                        style="@style/NeonButton"
-                        android:layout_width="match_parent"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/btn_fx_mine" />
-
                     <Switch
                         android:id="@+id/swFxTrail"
                         style="@style/NeonSwitch"
-                        android:layout_marginTop="6dp"
                         android:text="@string/sw_fx_trail" />
 
                     <Switch
@@ -557,9 +536,36 @@
                         android:orientation="horizontal" />
                 </LinearLayout>
 
-                <!-- Developer -->
+                <!-- About -->
                 <LinearLayout style="@style/Card">
-                    <TextView style="@style/CardTitle" android:text="@string/card_dev" />
+                    <TextView style="@style/CardTitle" android:text="@string/card_about" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="360dp"
+                        android:background="@drawable/bg_preview"
+                        android:padding="6dp">
+
+                        <com.tara.mousetvbox.AboutVideoView
+                            android:id="@+id/aboutVideo"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="center" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/video_hint"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/dev_label"
+                        android:textColor="@color/text_dim"
+                        android:textSize="13sp" />
 
                     <TextView
                         style="@style/Body"
@@ -567,7 +573,7 @@
                         android:shadowRadius="14"
                         android:text="@string/dev_name"
                         android:textColor="@color/neon_magenta"
-                        android:textSize="20sp"
+                        android:textSize="22sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -577,11 +583,19 @@
                         android:textColor="@color/text_dim"
                         android:textSize="13sp" />
 
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_url"
+                        android:textColor="@color/neon_cyan"
+                        android:textDirection="ltr"
+                        android:textSize="14sp" />
+
                     <Button
                         android:id="@+id/btnGithub"
                         style="@style/NeonButton"
                         android:layout_width="match_parent"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="8dp"
                         android:text="@string/btn_github" />
                 </LinearLayout>
             </LinearLayout>

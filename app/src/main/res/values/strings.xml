@@ -30,6 +30,9 @@
     <string name="sw_native">مؤشر مدمج بالنظام (ما يرجع السهم الأصلي وقت النقر)</string>
     <string name="formats_hint">يدعم مؤشرات الحاسبة: CUR و ANI (متحرك) و ICO، وكذلك PNG و JPG، وحزم ZIP.</string>
     <string name="card_dev">المطور</string>
+    <string name="card_about">حول التطبيق</string>
+    <string name="dev_label">المطوّر</string>
+    <string name="video_hint">اضغط على الفيديو لتشغيل الصوت أو كتمه</string>
     <string name="card_update">التحديثات</string>
     <string name="sw_auto_update">فحص التحديثات تلقائياً</string>
     <string name="btn_check_update">تحقق من التحديث الآن</string>
@@ -53,7 +56,7 @@
     <string name="sw_fx_trail">خلف الماوس</string>
     <string name="sw_fx_click">عند النقر (أيسر، أيمن، وسطي)</string>
     <string name="sw_fx_idle">وقت الوقوف (إذا تركت الماوس)</string>
-    <string name="fx_hint">تكدر تضيف حزمة تأثيرات من ملف ZIP، حتى حزم ويندوز اللي بيها سكربت AHK ومجلد صور، من زر (ملف من الجهاز) أو (من رابط).</string>
+    <string name="fx_hint">تضيف حزمة تأثيرات من ملف ZIP (حتى حزم ويندوز اللي بيها سكربت AHK ومجلد صور) من زر (ملف من الجهاز) أو (من رابط)، وتختارها أو تحذفها من (مؤشراتي والمعرض).</string>
     <string name="card_hide">إخفاء تلقائي</string>
     <string name="hide_hint">إذا ما تحرك الماوس هاي المدة (مثلاً وقت الفيديو) يختفي المؤشر، وأول ما تحركه يرجع.</string>
     <string name="dev_name">مهند سات لنك</string>

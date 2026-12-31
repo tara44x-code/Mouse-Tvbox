@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private boolean updateDialogShown;
     private TextView tvServiceStatus, tvMouseStatus, tvModeHint, tvToggleKey, tvSpeed, tvSize, tvOpacity;
     private PreviewView previewView;
+    private AboutVideoView aboutVideo;
     private String previewFxKey = "";
     private int previewFxGen;
     private Button btnModeAuto, btnModeMouse, btnModeRemote, btnLearnKey;
@@ -107,6 +108,7 @@ public class MainActivity extends Activity {
         tvSize = findViewById(R.id.tvSize);
         tvOpacity = findViewById(R.id.tvOpacity);
         previewView = findViewById(R.id.previewView);
+        aboutVideo = findViewById(R.id.aboutVideo);
         btnModeAuto = findViewById(R.id.btnModeAuto);
         btnModeMouse = findViewById(R.id.btnModeMouse);
         btnModeRemote = findViewById(R.id.btnModeRemote);
@@ -169,8 +171,6 @@ public class MainActivity extends Activity {
         bindSwitch(R.id.swScrollReverse, Prefs.K_SCROLL_REVERSE, Prefs.scrollReverse(sp));
         bindSwitch(R.id.swScrollSmooth, Prefs.K_SCROLL_SMOOTH, Prefs.scrollSmooth(sp));
         findViewById(R.id.btnOpenGallery).setOnClickListener(v -> showGallery());
-        findViewById(R.id.btnFxGallery).setOnClickListener(v -> showFxGallery());
-        findViewById(R.id.btnFxMine).setOnClickListener(v -> chooseMyPacks());
         bindSwitch(R.id.swFxTrail, EffectPacks.K_TRAIL, EffectPacks.trailOn(sp));
         bindSwitch(R.id.swFxClick, EffectPacks.K_CLICK, EffectPacks.clickOn(sp));
         bindSwitch(R.id.swFxIdle, EffectPacks.K_IDLE, EffectPacks.idleOn(sp));
@@ -284,12 +284,14 @@ public class MainActivity extends Activity {
         super.onResume();
         h.removeCallbacks(statusPoll);
         h.post(statusPoll);
+        if (aboutVideo != null) aboutVideo.resume();
         refreshAll();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (aboutVideo != null) aboutVideo.pause();
         h.removeCallbacks(statusPoll);
     }
 
@@ -535,14 +537,6 @@ public class MainActivity extends Activity {
         tvSpeed.setText("سرعة المؤشر بالريموت: " + Prefs.speed(sp));
         TextView tvFxScale = findViewById(R.id.tvFxScale);
         tvFxScale.setText("حجم التأثيرات: " + EffectPacks.scale(sp) + "%");
-        TextView tvFxPack = findViewById(R.id.tvFxPack);
-        String fxId = EffectPacks.active(sp);
-        String fxName = null;
-        if (!fxId.isEmpty()) {
-            EffectPack fp = EffectPacks.load(EffectPacks.dir(this, fxId));
-            if (fp != null) fxName = fp.name;
-        }
-        tvFxPack.setText(fxName != null ? "الحزمة الحالية: " + fxName : "الحزمة الحالية: بدون (نيون فقط)");
         TextView tvScroll = findViewById(R.id.tvScrollSpeed);
         tvScroll.setText("سرعة التمرير: " + Prefs.scrollSpeed(sp) + (Prefs.scrollSpeed(sp) == 5 ? " (عادي)" : ""));
         int k = Prefs.toggleKey(sp);
@@ -919,15 +913,16 @@ public class MainActivity extends Activity {
             }
             final List<Gallery.Item> net = online;
             final List<CursorLibrary.Pack> mine = CursorLibrary.packs(this);
+            final List<EffectPacks.Installed> fx = EffectPacks.list(this);
             runOnUiThread(() -> {
                 try { loading.dismiss(); } catch (RuntimeException ignored) { }
                 if (isFinishing()) return;
-                if (mine.isEmpty() && (net == null || net.isEmpty())) {
+                if (mine.isEmpty() && fx.isEmpty() && (net == null || net.isEmpty())) {
                     toast(net == null && !mine.isEmpty() ? "ما كدرت أفتح المعرض — تأكد من الإنترنت"
                             : "ما عندك مؤشرات بعد — أضف ملف من (ملف من الجهاز) أو (من رابط)");
                     return;
                 }
-                buildGalleryDialog(mine, net == null ? new ArrayList<>() : net, net == null);
+                buildGalleryDialog(mine, fx, net == null ? new ArrayList<>() : net, net == null);
             });
         }).start();
     }
@@ -983,7 +978,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void buildGalleryDialog(final List<CursorLibrary.Pack> mine, final List<Gallery.Item> items, boolean offline) {
+    private void buildGalleryDialog(final List<CursorLibrary.Pack> mine, final List<EffectPacks.Installed> fx,
+                                    final List<Gallery.Item> items, boolean offline) {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -1012,6 +1008,50 @@ public class MainActivity extends Activity {
                                 CursorLibrary.deletePack(pk);
                                 if (holder[0] != null) holder[0].dismiss();
                                 toast("انحذفت");
+                                showGallery();
+                            })
+                            .setNegativeButton("إلغاء", null)
+                            .show();
+                    return true;
+                });
+                tiles.add(tile);
+            }
+            addGrid(col, tiles);
+        }
+
+        // ---- my effects packs (choose / none / long press = delete)
+        final List<ImageView> fxImages = new ArrayList<>();
+        if (!fx.isEmpty()) {
+            col.addView(sectionTitle("تأثيراتي (" + fx.size() + ") — اضغط للتفعيل، مطوّل للحذف"));
+            List<LinearLayout> tiles = new ArrayList<>();
+            String active = EffectPacks.active(sp);
+            LinearLayout none = galleryTile("بدون (نيون)", false, new ArrayList<>());
+            none.setSelected(active.isEmpty());
+            none.setOnClickListener(v -> {
+                sp.edit().putString(EffectPacks.K_PACK, "").apply();
+                if (holder[0] != null) holder[0].dismiss();
+                toast("رجعت تأثيرات النيون");
+                refreshAll();
+            });
+            tiles.add(none);
+            for (final EffectPacks.Installed in : fx) {
+                LinearLayout tile = galleryTile("✨ " + in.name, false, fxImages);
+                tile.setSelected(in.id.equals(active));
+                tile.setOnClickListener(v -> {
+                    sp.edit().putString(EffectPacks.K_PACK, in.id).apply();
+                    if (holder[0] != null) holder[0].dismiss();
+                    toast("تفعّلت تأثيرات " + in.name + " ✓");
+                    refreshAll();
+                });
+                tile.setOnLongClickListener(v -> {
+                    new AlertDialog.Builder(this, DIALOG)
+                            .setTitle("حذف تأثيرات " + in.name + "؟")
+                            .setPositiveButton("حذف", (d, w) -> {
+                                if (in.id.equals(EffectPacks.active(sp))) sp.edit().putString(EffectPacks.K_PACK, "").apply();
+                                EffectPacks.delete(this, in.id);
+                                if (holder[0] != null) holder[0].dismiss();
+                                toast("انحذفت");
+                                refreshAll();
                                 showGallery();
                             })
                             .setNegativeButton("إلغاء", null)
@@ -1055,6 +1095,11 @@ public class MainActivity extends Activity {
                 .show();
 
         new Thread(() -> {
+            for (int i = 0; i < fx.size(); i++) {
+                final Bitmap b = EffectPacks.cover(EffectPacks.dir(this, fx.get(i).id));
+                final ImageView iv = fxImages.get(i);
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            }
             for (int i = 0; i < myCovers.size(); i++) {
                 final Bitmap b = CursorLibrary.preview(myCovers.get(i));
                 final ImageView iv = myImages.get(i);
