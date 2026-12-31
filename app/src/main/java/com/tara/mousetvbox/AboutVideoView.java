@@ -9,14 +9,13 @@ import android.view.Surface;
 import android.view.TextureView;
 
 /**
- * The developer's video in "About": plays on a loop, muted; tap to turn the sound on/off.
+ * The developer's video in "About": plays on a loop, without sound.
  * Uses a TextureView so it scrolls smoothly inside the settings page.
  */
 public class AboutVideoView extends TextureView implements TextureView.SurfaceTextureListener {
 
     private MediaPlayer player;
     private Surface surface;
-    private boolean muted = true;
     private boolean wantPlaying = true;
     private float aspect = 9f / 16f;     // width / height, updated from the video
 
@@ -25,19 +24,6 @@ public class AboutVideoView extends TextureView implements TextureView.SurfaceTe
     public AboutVideoView(Context c, AttributeSet a) {
         super(c, a);
         setSurfaceTextureListener(this);
-        setFocusable(true);
-        setClickable(true);
-        setOnClickListener(v -> toggleSound());
-    }
-
-    public boolean isMuted() { return muted; }
-
-    public void toggleSound() {
-        muted = !muted;
-        if (player != null) {
-            float v = muted ? 0f : 1f;
-            try { player.setVolume(v, v); } catch (RuntimeException ignored) { }
-        }
     }
 
     public void pause() {
@@ -70,8 +56,7 @@ public class AboutVideoView extends TextureView implements TextureView.SurfaceTe
             mp.setDataSource(getContext(), Uri.parse("android.resource://" + getContext().getPackageName() + "/" + R.raw.about_video));
             mp.setSurface(surface);
             mp.setLooping(true);
-            float v = muted ? 0f : 1f;
-            mp.setVolume(v, v);
+            mp.setVolume(0f, 0f);
             mp.setOnVideoSizeChangedListener((p, vw, vh) -> {
                 if (vw > 0 && vh > 0) {
                     float a = vw / (float) vh;

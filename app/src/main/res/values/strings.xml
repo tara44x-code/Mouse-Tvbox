@@ -32,7 +32,6 @@
     <string name="card_dev">المطور</string>
     <string name="card_about">حول التطبيق</string>
     <string name="dev_label">المطوّر</string>
-    <string name="video_hint">اضغط على الفيديو لتشغيل الصوت أو كتمه</string>
     <string name="card_update">التحديثات</string>
     <string name="sw_auto_update">فحص التحديثات تلقائياً</string>
     <string name="btn_check_update">تحقق من التحديث الآن</string>
