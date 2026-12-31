@@ -68,7 +68,8 @@ public final class ImageImporter {
                     return Outcome.fail("الموقع رد بخطأ " + code);
                 }
                 try (InputStream in = con.getInputStream()) {
-                    return importBytes(ctx, readAll(in, MAX_BYTES));
+                    String path = new URL(current).getPath();
+                    return importBytes(ctx, readAll(in, MAX_BYTES), java.net.URLDecoder.decode(path, "UTF-8"));
                 } finally {
                     con.disconnect();
                 }
@@ -87,7 +88,10 @@ public final class ImageImporter {
         }
     }
 
-    public static Outcome importBytes(Context ctx, byte[] data) {
+    public static Outcome importBytes(Context ctx, byte[] data) { return importBytes(ctx, data, null); }
+
+    /** name = the file's name, used when it is kept in "My cursors". */
+    public static Outcome importBytes(Context ctx, byte[] data, String name) {
         if (data == null || data.length < 4) return Outcome.fail("الملف فارغ");
 
         if (data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4) return fromZip(ctx, data);
@@ -109,6 +113,7 @@ public final class ImageImporter {
         if (dec == null || dec.steps.isEmpty()) return Outcome.fail("صيغة الملف مو مدعومة أو الملف تالف");
         try {
             CustomCursor.save(ctx, dec);
+            CursorLibrary.add(ctx, name, data);
         } catch (IOException e) {
             return Outcome.fail("ما كدرت أحفظ المؤشر");
         }
@@ -212,12 +217,15 @@ public final class ImageImporter {
             if (names.size() >= 60) break;
         }
 
+        // keep every cursor of the ZIP in "My cursors"
+        for (int i = 0; i < names.size(); i++) CursorLibrary.add(ctx, names.get(i), datas.get(i));
+
         Outcome o;
         if (names.isEmpty()) {
             if (packName == null) return Outcome.fail("ما لكيت مؤشرات أو تأثيرات داخل ملف ZIP");
             o = new Outcome();                     // effects only
         } else if (names.size() == 1) {
-            o = importBytes(ctx, datas.get(0));
+            o = importBytes(ctx, datas.get(0), names.get(0));
         } else {
             o = new Outcome();
             o.names = names;

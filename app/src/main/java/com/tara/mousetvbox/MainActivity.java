@@ -815,6 +815,15 @@ public class MainActivity extends Activity {
                 .apply();
         toast(o.animated ? "تم تعيين المؤشر المتحرك ✓" : "تم تعيين المؤشر الجديد ✓");
         refreshAll();
+        if (!cursorTiles.isEmpty()) {           // show the "custom" tile, which sits at the end of the row
+            final View tile = cursorTiles.get(cursorTiles.size() - 1);
+            final View scroller = (View) cursorRow.getParent();
+            scroller.post(() -> {
+                if (scroller instanceof android.widget.HorizontalScrollView) {
+                    ((android.widget.HorizontalScrollView) scroller).smoothScrollTo(tile.getLeft(), 0);
+                }
+            });
+        }
     }
 
     /** A ZIP pack with many cursors: let the user pick one. */
@@ -825,7 +834,7 @@ public class MainActivity extends Activity {
                 .setItems(items, (d, which) -> {
                     final byte[] data = pack.datas.get(which);
                     new Thread(() -> {
-                        final ImageImporter.Outcome done = ImageImporter.importBytes(this, data);
+                        final ImageImporter.Outcome done = ImageImporter.importBytes(this, data, items[which]);
                         runOnUiThread(() -> onImported(done));
                     }).start();
                 })
@@ -855,90 +864,165 @@ public class MainActivity extends Activity {
                 .setNegativeButton("إغلاق", null)
                 .show();
         new Thread(() -> {
-            List<Gallery.Item> items;
+            List<Gallery.Item> online;
             try {
-                items = Gallery.fetchIndex();
+                online = Gallery.fetchIndex();
             } catch (Exception e) {
-                items = null;
+                online = null;
             }
-            final List<Gallery.Item> res = items;
+            final List<Gallery.Item> net = online;
+            final List<File> mine = CursorLibrary.list(this);
             runOnUiThread(() -> {
                 try { loading.dismiss(); } catch (RuntimeException ignored) { }
                 if (isFinishing()) return;
-                if (res == null) {
-                    toast("ما كدرت أفتح المعرض — تأكد من الإنترنت");
+                if (mine.isEmpty() && (net == null || net.isEmpty())) {
+                    toast(net == null && !mine.isEmpty() ? "ما كدرت أفتح المعرض — تأكد من الإنترنت"
+                            : "ما عندك مؤشرات بعد — أضف ملف من (ملف من الجهاز) أو (من رابط)");
                     return;
                 }
-                if (res.isEmpty()) {
-                    toast("المعرض فارغ حالياً — أضف مؤشرك من (ملف من الجهاز) أو (من رابط)");
-                    return;
-                }
-                buildGalleryDialog(res);
+                buildGalleryDialog(mine, net == null ? new ArrayList<>() : net, net == null);
             });
         }).start();
     }
 
-    private void buildGalleryDialog(final List<Gallery.Item> items) {
-        ScrollView sv = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(14), dp(10), dp(14), dp(4));
-        sv.addView(col);
+    private TextView sectionTitle(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Theme.primary(sp));
+        t.setTextSize(16);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(4), dp(10), dp(4), dp(4));
+        return t;
+    }
 
-        final AlertDialog[] holder = new AlertDialog[1];
-        final List<ImageView> images = new ArrayList<>();
+    private LinearLayout galleryTile(String name, boolean animated, List<ImageView> images) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setFocusable(true);
+        tile.setClickable(true);
+        tile.setBackground(Theme.tile(this, sp));
+        tile.setPadding(dp(8), dp(10), dp(8), dp(8));
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        tile.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        images.add(iv);
+        TextView tv = new TextView(this);
+        tv.setText(animated ? name + " ▶" : name);
+        tv.setTextColor(0xFFE6E9FF);
+        tv.setTextSize(12);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = dp(6);
+        tile.addView(tv, llp);
+        return tile;
+    }
+
+    /** Puts tiles in rows of 4. */
+    private void addGrid(LinearLayout col, List<LinearLayout> tiles) {
         LinearLayout row = null;
-        for (int i = 0; i < items.size(); i++) {
+        for (int i = 0; i < tiles.size(); i++) {
             if (i % 4 == 0) {
                 row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 col.addView(row);
             }
-            final Gallery.Item it = items.get(i);
-            LinearLayout tile = new LinearLayout(this);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER);
-            tile.setFocusable(true);
-            tile.setClickable(true);
-            tile.setBackground(Theme.tile(this, sp));
-            tile.setPadding(dp(8), dp(10), dp(8), dp(8));
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(dp(104), dp(112));
             tlp.setMargins(dp(4), dp(4), dp(4), dp(4));
-            ImageView iv = new ImageView(this);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            tile.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(60)));
-            images.add(iv);
-            TextView tv = new TextView(this);
-            tv.setText(it.animated ? it.name + " ▶" : it.name);
-            tv.setTextColor(0xFFE6E9FF);
-            tv.setTextSize(12);
-            tv.setGravity(Gravity.CENTER);
-            tv.setSingleLine(true);
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            llp.topMargin = dp(6);
-            tile.addView(tv, llp);
-            tile.setOnClickListener(v -> {
-                if (holder[0] != null) holder[0].dismiss();
-                toast("جاري تنزيل " + it.name + "…");
-                new Thread(() -> {
-                    final ImageImporter.Outcome o = ImageImporter.importUrl(this, Gallery.fileUrl(it));
-                    runOnUiThread(() -> onImported(o));
-                }).start();
-            });
-            row.addView(tile, tlp);
+            row.addView(tiles.get(i), tlp);
+        }
+    }
+
+    private void buildGalleryDialog(final List<File> mine, final List<Gallery.Item> items, boolean offline) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), dp(4), dp(14), dp(4));
+        sv.addView(col);
+        final AlertDialog[] holder = new AlertDialog[1];
+
+        // ---- my cursors (from ZIP files, links, the device)
+        final List<ImageView> myImages = new ArrayList<>();
+        if (!mine.isEmpty()) {
+            col.addView(sectionTitle("مؤشراتي (" + mine.size() + ") — اضغط مطوّل للحذف"));
+            List<LinearLayout> tiles = new ArrayList<>();
+            for (final File f : mine) {
+                LinearLayout tile = galleryTile(CursorLibrary.displayName(f), CursorLibrary.isAnimated(f), myImages);
+                tile.setOnClickListener(v -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    new Thread(() -> {
+                        ImageImporter.Outcome o;
+                        try {
+                            o = ImageImporter.importBytes(this, CursorLibrary.read(f), f.getName());
+                        } catch (Exception e) {
+                            o = null;
+                        }
+                        final ImageImporter.Outcome done = o;
+                        runOnUiThread(() -> onImported(done));
+                    }).start();
+                });
+                tile.setOnLongClickListener(v -> {
+                    new AlertDialog.Builder(this, DIALOG)
+                            .setTitle("حذف " + CursorLibrary.displayName(f) + "؟")
+                            .setPositiveButton("حذف", (d, w) -> {
+                                //noinspection ResultOfMethodCallIgnored
+                                f.delete();
+                                if (holder[0] != null) holder[0].dismiss();
+                                toast("انحذف");
+                                showGallery();
+                            })
+                            .setNegativeButton("إلغاء", null)
+                            .show();
+                    return true;
+                });
+                tiles.add(tile);
+            }
+            addGrid(col, tiles);
+        }
+
+        // ---- online gallery
+        final List<ImageView> netImages = new ArrayList<>();
+        if (!items.isEmpty()) {
+            col.addView(sectionTitle("من الإنترنت (" + items.size() + ")"));
+            List<LinearLayout> tiles = new ArrayList<>();
+            for (final Gallery.Item it : items) {
+                LinearLayout tile = galleryTile(it.name, it.animated, netImages);
+                tile.setOnClickListener(v -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    toast("جاري تنزيل " + it.name + "…");
+                    new Thread(() -> {
+                        final ImageImporter.Outcome o = ImageImporter.importUrl(this, Gallery.fileUrl(it));
+                        runOnUiThread(() -> onImported(o));
+                    }).start();
+                });
+                tiles.add(tile);
+            }
+            addGrid(col, tiles);
+        } else if (offline) {
+            TextView t = sectionTitle("المعرض اللي على الإنترنت ما انفتح — تأكد من الاتصال");
+            t.setTextColor(0xFF9AA3C7);
+            t.setTypeface(Typeface.DEFAULT);
+            col.addView(t);
         }
 
         holder[0] = new AlertDialog.Builder(this, DIALOG)
-                .setTitle("معرض المؤشرات (" + items.size() + ")")
+                .setTitle("معرض المؤشرات")
                 .setView(sv)
                 .setNegativeButton("إغلاق", null)
                 .show();
 
         new Thread(() -> {
+            for (int i = 0; i < mine.size(); i++) {
+                final Bitmap b = CursorLibrary.preview(mine.get(i));
+                final ImageView iv = myImages.get(i);
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            }
             for (int i = 0; i < items.size(); i++) {
                 final Bitmap b = Gallery.fetchPreview(items.get(i));
-                final ImageView iv = images.get(i);
+                final ImageView iv = netImages.get(i);
                 if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
             }
         }).start();

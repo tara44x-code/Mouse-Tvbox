@@ -40,7 +40,7 @@
     <string name="card_wheel">عجلة الماوس</string>
     <string name="sw_scroll_reverse">عكس اتجاه التمرير</string>
     <string name="sw_scroll_smooth">تمرير ناعم</string>
-    <string name="btn_open_gallery">✨ معرض المؤشرات الجاهزة</string>
+    <string name="btn_open_gallery">✨ مؤشراتي والمعرض</string>
     <string name="trail_title">ذيل نيون خلف المؤشر</string>
     <string name="card_backup">النسخ الاحتياطي</string>
     <string name="backup_hint">احفظ كل إعداداتك ومؤشرك المخصص بملف واحد، وارجعها بأي وقت أو على جهاز ثاني.</string>
