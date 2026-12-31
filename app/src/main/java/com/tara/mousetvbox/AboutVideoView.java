@@ -9,7 +9,7 @@ import android.view.Surface;
 import android.view.TextureView;
 
 /**
- * The developer's video in "About": plays on a loop, without sound.
+ * The developer's video in "About": plays on a loop, without sound. Tap to pause or play.
  * Uses a TextureView so it scrolls smoothly inside the settings page.
  */
 public class AboutVideoView extends TextureView implements TextureView.SurfaceTextureListener {
@@ -24,6 +24,11 @@ public class AboutVideoView extends TextureView implements TextureView.SurfaceTe
     public AboutVideoView(Context c, AttributeSet a) {
         super(c, a);
         setSurfaceTextureListener(this);
+        setFocusable(true);
+        setClickable(true);
+        setOnClickListener(v -> {                 // tap = pause / play (never any sound)
+            if (wantPlaying) pause(); else resume();
+        });
     }
 
     public void pause() {
