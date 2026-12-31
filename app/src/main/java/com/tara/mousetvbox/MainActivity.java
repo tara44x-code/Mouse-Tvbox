@@ -865,8 +865,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { loading.dismiss(); } catch (RuntimeException ignored) { }
                 if (isFinishing()) return;
-                if (res == null || res.isEmpty()) {
+                if (res == null) {
                     toast("ما كدرت أفتح المعرض — تأكد من الإنترنت");
+                    return;
+                }
+                if (res.isEmpty()) {
+                    toast("المعرض فارغ حالياً — أضف مؤشرك من (ملف من الجهاز) أو (من رابط)");
                     return;
                 }
                 buildGalleryDialog(res);
@@ -959,8 +963,12 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { loading.dismiss(); } catch (RuntimeException ignored) { }
                 if (isFinishing()) return;
-                if (res == null || res.isEmpty()) {
+                if (res == null) {
                     toast("ما كدرت أفتح معرض التأثيرات — تأكد من الإنترنت");
+                    return;
+                }
+                if (res.isEmpty()) {
+                    toast("معرض التأثيرات فارغ حالياً — أضف حزمتك من (ملف من الجهاز) أو (من رابط)");
                     return;
                 }
                 buildFxGalleryDialog(res);
