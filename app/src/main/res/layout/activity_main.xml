@@ -433,6 +433,64 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
+                <!-- Effects pack -->
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="@string/card_fx" />
+
+                    <TextView
+                        android:id="@+id/tvFxPack"
+                        style="@style/Body"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnFxGallery"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/btn_fx_gallery"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnFxMine"
+                        style="@style/NeonButton"
+                        android:layout_width="match_parent"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/btn_fx_mine" />
+
+                    <Switch
+                        android:id="@+id/swFxTrail"
+                        style="@style/NeonSwitch"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sw_fx_trail" />
+
+                    <Switch
+                        android:id="@+id/swFxClick"
+                        style="@style/NeonSwitch"
+                        android:text="@string/sw_fx_click" />
+
+                    <Switch
+                        android:id="@+id/swFxIdle"
+                        style="@style/NeonSwitch"
+                        android:text="@string/sw_fx_idle" />
+
+                    <TextView
+                        android:id="@+id/tvFxScale"
+                        style="@style/Body"
+                        android:layout_marginTop="8dp" />
+
+                    <SeekBar
+                        android:id="@+id/sbFxScale"
+                        style="@style/NeonSeek"
+                        android:max="100" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/fx_hint"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
                 <!-- Updates -->
                 <LinearLayout style="@style/Card">
                     <TextView style="@style/CardTitle" android:text="@string/card_update" />

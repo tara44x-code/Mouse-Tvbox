@@ -158,7 +158,41 @@ public class CursorService extends AccessibilityService
         reloadCursor();
         applyState();
         poke();
+        reloadEffects();
         h.postDelayed(updateTick, 60_000);
+    }
+
+    // ------------------------------------------------------------------ effects pack
+
+    private int effectsGen;
+
+    /** Loads the chosen effects pack in the background and hands it to the layer. */
+    private void reloadEffects() {
+        final int gen = ++effectsGen;
+        final String id = EffectPacks.active(sp);
+        if (id.isEmpty()) {
+            view.setEffects(null, null, false, false, false, 1f);
+            return;
+        }
+        final boolean trail = EffectPacks.trailOn(sp), click = EffectPacks.clickOn(sp), idle = EffectPacks.idleOn(sp);
+        final float user = EffectPacks.scale(sp) / 100f;
+        final float k = Math.min(screen.x, screen.y) / 1080f;
+        final java.io.File dir = EffectPacks.dir(this, id);
+        new Thread(() -> {
+            EffectPack p = EffectPacks.load(dir);
+            EffectPacks.Frames f = null;
+            try {
+                if (p != null) f = EffectPacks.loadFrames(dir, p, k, user);
+            } catch (OutOfMemoryError e) {
+                f = null;
+            }
+            final EffectPack pack = p;
+            final EffectPacks.Frames frames = f;
+            h.post(() -> {
+                if (gen != effectsGen || view == null) return;   // a newer choice came in meanwhile
+                view.setEffects(pack, frames, trail, click, idle, k);
+            });
+        }).start();
     }
 
     /** Looks for a new version (at most once a day; see Updater). */
@@ -208,6 +242,7 @@ public class CursorService extends AccessibilityService
         if (now != inHideApp || appChanged) {
             inHideApp = now;
             h.removeCallbacks(idleHide);
+            applyState();
             if (inHideApp && !view.isMenuOpen()) {
                 h.postDelayed(idleHide, 700);           // entering a video app: hide right away
             } else if (!idleHidden) {
@@ -290,6 +325,7 @@ public class CursorService extends AccessibilityService
         }
         view.setDrawCursor(!nativeActive);
         view.setCursorVisible(en && !idleHidden && (remoteActive || (mouse && view.hasPosition())));
+        view.setEffectsAllowed(en && !inHideApp && (remoteActive || mouseAllowed()));
         setTouchable(mouse && !passThrough);
         view.setIgnoreFingers(busy);
         updateAnimation();
@@ -400,6 +436,13 @@ public class CursorService extends AccessibilityService
             case Prefs.K_HIDE_APPS:
                 hideApps = Prefs.hideApps(sp);
                 updateHideApp(false);
+                break;
+            case EffectPacks.K_PACK:
+            case EffectPacks.K_TRAIL:
+            case EffectPacks.K_CLICK:
+            case EffectPacks.K_IDLE:
+            case EffectPacks.K_SCALE:
+                reloadEffects();
                 break;
             case Prefs.K_TRAIL:
                 view.setTrailMs(Prefs.TRAIL_MS[Prefs.trail(sp)]);
@@ -539,7 +582,7 @@ public class CursorService extends AccessibilityService
     }
 
     private void click(float x, float y, long holdMs) {
-        if (Prefs.clickFx(sp)) view.showClick(x, y);
+        view.clickEffect(0, x, y, Prefs.clickFx(sp));
         if (holdMs >= 500) {                       // long press stays a long press
             enqueue(buildTap(x, y, Math.min(holdMs, 6000)));
         } else if (Prefs.doubleClick(sp)) {

@@ -196,6 +196,9 @@ def main():
     add_anim('pulse', 'نقطة نابضة', [pulse_frame(i / 12, (255, 0, 229, 255)) for i in range(12)], (32, 32), 4)
     add_anim('rainbow', 'سهم ملوّن', [hue_arrow(i / 16) for i in range(16)], (OX, OY), 5)
 
+    old = os.path.join(OUT, 'index.json')          # keep cursors added by hand ("extra": true)
+    if os.path.exists(old):
+        items += [c for c in json.load(open(old, encoding='utf-8'))['cursors'] if c.get('extra')]
     with open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8') as f:
         json.dump({'version': 1, 'cursors': items}, f, ensure_ascii=False, indent=1)
     print(len(items), 'cursors written')

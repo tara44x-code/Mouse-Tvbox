@@ -13,6 +13,10 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -30,6 +34,7 @@ public final class ImageImporter {
         public boolean ok;
         public boolean animated;
         public String error;
+        public String packName;   // an effects pack was installed from the ZIP
         public List<String> names;
         public List<byte[]> datas;
 
@@ -145,37 +150,80 @@ public final class ImageImporter {
         return 3;
     }
 
-    private static Outcome fromZip(Context ctx, byte[] data) {
-        List<String> names = new ArrayList<>();
-        List<byte[]> datas = new ArrayList<>();
+    /** Reads every file of a ZIP (names may be UTF-8 or an old Windows code page). */
+    public static Map<String, byte[]> unzip(byte[] data) throws IOException {
+        try {
+            return unzip(data, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException badNames) {
+            return unzip(data, Charset.forName("IBM437"));
+        }
+    }
+
+    private static Map<String, byte[]> unzip(byte[] data, Charset cs) throws IOException {
+        Map<String, byte[]> out = new LinkedHashMap<>();
         long total = 0;
-        try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(data))) {
+        try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(data), cs)) {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
                 if (e.isDirectory()) continue;
-                String full = e.getName();
-                if (full.contains("__MACOSX")) continue;
-                String name = full.substring(full.lastIndexOf('/') + 1);
-                String lower = name.toLowerCase(Locale.US);
-                if (name.startsWith(".") || !wanted(lower)) continue;
+                String full = e.getName().replace('\\', '/');
+                if (full.contains("__MACOSX") || full.contains("..")) continue;
                 byte[] b = readAll(zin, MAX_ENTRY);
                 total += b.length;
-                if (total > 40L * 1024 * 1024) break;
-                // keep the list sorted: the normal arrow first, then .cur, then .ani
-                int at = 0;
-                while (at < names.size() && rank(names.get(at).toLowerCase(Locale.US)) <= rank(lower)) at++;
-                names.add(at, name);
-                datas.add(at, b);
-                if (names.size() >= 60) break;
+                if (total > 60L * 1024 * 1024 || out.size() > 3000) break;
+                out.put(full, b);
             }
+        }
+        return out;
+    }
+
+    private static Outcome fromZip(Context ctx, byte[] data) {
+        Map<String, byte[]> all;
+        try {
+            all = unzip(data);
         } catch (IOException ex) {
             return Outcome.fail("ملف ZIP تالف");
         }
-        if (names.isEmpty()) return Outcome.fail("ما لكيت مؤشرات داخل ملف ZIP");
-        if (names.size() == 1) return importBytes(ctx, datas.get(0));
-        Outcome o = new Outcome();
-        o.names = names;
-        o.datas = datas;
+
+        // 1) an effects pack inside? install it and switch it on
+        String packName = null;
+        if (EffectPacks.contains(all)) {
+            EffectPack fx = EffectPacks.install(ctx, all, "Effects");
+            if (fx != null) {
+                packName = fx.name;
+                Prefs.get(ctx).edit().putString(EffectPacks.K_PACK, fx.id).apply();
+            }
+        }
+
+        // 2) cursors inside? (with an effects pack, its PNG frames are not cursors)
+        List<String> names = new ArrayList<>();
+        List<byte[]> datas = new ArrayList<>();
+        for (Map.Entry<String, byte[]> e : all.entrySet()) {
+            String full = e.getKey();
+            String name = full.substring(full.lastIndexOf('/') + 1);
+            String lower = name.toLowerCase(Locale.US);
+            if (name.startsWith(".") || !wanted(lower)) continue;
+            if (packName != null && !(lower.endsWith(".cur") || lower.endsWith(".ani") || lower.endsWith(".ico"))) continue;
+            // keep the list sorted: the normal arrow first, then .cur, then .ani
+            int at = 0;
+            while (at < names.size() && rank(names.get(at).toLowerCase(Locale.US)) <= rank(lower)) at++;
+            names.add(at, name);
+            datas.add(at, e.getValue());
+            if (names.size() >= 60) break;
+        }
+
+        Outcome o;
+        if (names.isEmpty()) {
+            if (packName == null) return Outcome.fail("ما لكيت مؤشرات أو تأثيرات داخل ملف ZIP");
+            o = new Outcome();                     // effects only
+        } else if (names.size() == 1) {
+            o = importBytes(ctx, datas.get(0));
+        } else {
+            o = new Outcome();
+            o.names = names;
+            o.datas = datas;
+        }
+        o.packName = packName;
         return o;
     }
 

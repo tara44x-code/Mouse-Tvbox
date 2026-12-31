@@ -65,6 +65,10 @@ public class OverlayView extends View {
     private int trailMs;
     private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    // effects pack (trail, clicks, resting character)
+    private final Effects effects = new Effects();
+    private boolean fxAllowed = true;
+
     // quick menu
     private boolean menuOpen;
     private float menuX, menuY;
@@ -122,6 +126,33 @@ public class OverlayView extends View {
 
     public void setFxColor(int color) { fxColor = color; }
 
+    /** Installs (or with null, removes) an effects pack. */
+    public void setEffects(EffectPack p, EffectPacks.Frames f, boolean trail, boolean click, boolean idle, float k) {
+        if (p == null || f == null) effects.clear();
+        else effects.set(p, f, trail, click, idle, k);
+        invalidate();
+    }
+
+    /** False hides all effects (e.g. inside a video app). */
+    public void setEffectsAllowed(boolean allowed) {
+        if (fxAllowed != allowed) {
+            fxAllowed = allowed;
+            invalidate();
+        }
+    }
+
+    /**
+     * A click happened (which: 0 left, 1 right, 2 middle). Plays the pack's animation,
+     * or else the neon ring for a left click when neonRing is on.
+     */
+    public void clickEffect(int which, float x, float y, boolean neonRing) {
+        if (fxAllowed && effects.onClick(which, x, y, SystemClock.uptimeMillis())) {
+            invalidate();
+        } else if (which == 0 && neonRing) {
+            showClick(x, y);
+        }
+    }
+
     /** 0 = no trail. */
     public void setTrailMs(int ms) {
         trailMs = ms;
@@ -176,7 +207,8 @@ public class OverlayView extends View {
     public void setCursorPos(float x, float y) {
         cx = x;
         cy = y;
-        if (trailMs > 0 && cursorVisible) {
+        effects.onMove(x, y, SystemClock.uptimeMillis(), cursorVisible && fxAllowed);
+        if (trailMs > 0 && cursorVisible && !effects.hasTrail()) {
             int last = (trHead - 1 + TRAIL_MAX) % TRAIL_MAX;
             if (trCount == 0 || Math.hypot(x - trX[last], y - trY[last]) > 1.5f) {
                 trX[trHead] = x;
@@ -352,6 +384,10 @@ public class OverlayView extends View {
     protected void onDraw(Canvas canvas) {
         getLocationOnScreen(loc);
         if (cursorVisible) drawTrail(canvas);
+        if (effects.active()) {
+            long next = effects.draw(canvas, loc[0], loc[1], SystemClock.uptimeMillis(), fxAllowed && !menuOpen, cursorVisible);
+            if (next >= 0) postInvalidateDelayed(next);
+        }
         if (fxProgress >= 0f) {
             fxPaint.setColor(fxColor);
             fxPaint.setStrokeWidth(3f * density);
@@ -396,7 +432,7 @@ public class OverlayView extends View {
         if (a == MotionEvent.ACTION_BUTTON_PRESS) {
             int b = e.getActionButton();
             if (b == MotionEvent.BUTTON_SECONDARY) secondaryDown();
-            else if (b == MotionEvent.BUTTON_TERTIARY) terDown = true;
+            else if (b == MotionEvent.BUTTON_TERTIARY) tertiaryDown();
             return true;
         }
         if (a == MotionEvent.ACTION_BUTTON_RELEASE) {
@@ -419,6 +455,7 @@ public class OverlayView extends View {
         }
         removeCallbacks(menuTimer);
         postDelayed(menuTimer, 450);
+        clickEffect(1, cx, cy, false);
     }
 
     private void secondaryUp() {
@@ -435,6 +472,12 @@ public class OverlayView extends View {
             return;
         }
         if (listener != null) listener.onMouseBack();
+    }
+
+    private void tertiaryDown() {
+        if (terDown) return;
+        terDown = true;
+        clickEffect(2, cx, cy, false);
     }
 
     private void tertiaryUp() {
@@ -460,7 +503,7 @@ public class OverlayView extends View {
                 touchSecondary = (bs & MotionEvent.BUTTON_SECONDARY) != 0;
                 touchTertiary = !touchSecondary && (bs & MotionEvent.BUTTON_TERTIARY) != 0;
                 if (touchSecondary) { secondaryDown(); tracking = false; return true; }
-                if (touchTertiary) { terDown = true; tracking = false; return true; }
+                if (touchTertiary) { tertiaryDown(); tracking = false; return true; }
                 if (menuOpen) {                     // left click while the menu is open
                     menuClick = true;
                     tracking = false;

@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "packs": [
+  {
+   "id": "froggy_fly",
+   "name": "Froggy Fly 🐸",
+   "description": "ذبان وفقاعات خلف الماوس، لسان الضفدع ونقيقه عند النقر، وضفدع يصيد وقت الوقوف",
+   "zip": "froggy_fly.zip",
+   "preview": "froggy_fly.png"
+  },
+  {
+   "id": "neon_sparks",
+   "name": "شرار نيون",
+   "description": "شرارات زرقاء وجمر وردي، وانفجار نيون عند النقر",
+   "zip": "neon_sparks.zip",
+   "preview": "neon_sparks.png"
+  },
+  {
+   "id": "stars",
+   "name": "نجوم",
+   "description": "نجوم ذهبية تتساقط ولمعات، وقمر وقت الوقوف",
+   "zip": "stars.zip",
+   "preview": "stars.png"
+  }
+ ]
+}

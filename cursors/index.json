@@ -84,6 +84,22 @@
    "file": "rainbow.ani",
    "preview": "rainbow.png",
    "animated": true
+  },
+  {
+   "id": "froggy_normal",
+   "name": "ضفدع 🐸",
+   "file": "froggy_normal.ani",
+   "preview": "froggy_normal.png",
+   "animated": true,
+   "extra": true
+  },
+  {
+   "id": "froggy_tongue",
+   "name": "لسان الضفدع",
+   "file": "froggy_tongue.ani",
+   "preview": "froggy_tongue.png",
+   "animated": true,
+   "extra": true
   }
  ]
 }

@@ -47,6 +47,13 @@
     <string name="btn_backup_save">حفظ نسخة</string>
     <string name="btn_backup_restore">استرجاع</string>
     <string name="card_theme">ثيم الواجهة</string>
+    <string name="card_fx">تأثيرات الماوس</string>
+    <string name="btn_fx_gallery">🐸 معرض التأثيرات</string>
+    <string name="btn_fx_mine">حزمي (اختيار أو حذف)</string>
+    <string name="sw_fx_trail">خلف الماوس</string>
+    <string name="sw_fx_click">عند النقر (أيسر، أيمن، وسطي)</string>
+    <string name="sw_fx_idle">وقت الوقوف (إذا تركت الماوس)</string>
+    <string name="fx_hint">تكدر تضيف حزمة تأثيرات من ملف ZIP، حتى حزم ويندوز اللي بيها سكربت AHK ومجلد صور، من زر (ملف من الجهاز) أو (من رابط).</string>
     <string name="card_hide">إخفاء تلقائي</string>
     <string name="hide_hint">إذا ما تحرك الماوس هاي المدة (مثلاً وقت الفيديو) يختفي المؤشر، وأول ما تحركه يرجع.</string>
     <string name="dev_name">مهند سات لنك</string>

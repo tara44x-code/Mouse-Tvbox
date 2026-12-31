@@ -76,6 +76,7 @@ public final class Backup {
                     zip.closeEntry();
                 }
             }
+            addTree(zip, EffectPacks.root(c), "effects/");
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
@@ -83,10 +84,29 @@ public final class Backup {
         }
     }
 
+    private static void addTree(ZipOutputStream zip, File dir, String prefix) throws IOException {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            if (f.isDirectory()) {
+                addTree(zip, f, prefix + f.getName() + "/");
+                continue;
+            }
+            zip.putNextEntry(new ZipEntry(prefix + f.getName()));
+            try (InputStream in = new FileInputStream(f)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) != -1) zip.write(buf, 0, n);
+            }
+            zip.closeEntry();
+        }
+    }
+
     /** Returns false if the file is not a Mouse Tvbox backup. */
     public static boolean read(Context c, InputStream is) throws IOException {
         String json = null;
         Map<String, byte[]> custom = new HashMap<>();
+        Map<String, byte[]> fx = new HashMap<>();
         try (ZipInputStream zin = new ZipInputStream(is)) {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
@@ -98,6 +118,8 @@ public final class Backup {
                 } else if (name.startsWith("custom/")) {
                     String base = name.substring(7);
                     if (!base.isEmpty() && !base.contains("/") && !base.contains("..")) custom.put(base, data);
+                } else if (name.startsWith("effects/") && !name.contains("..")) {
+                    fx.put(name.substring(8), data);
                 }
             }
         }
@@ -117,6 +139,15 @@ public final class Backup {
                     try (FileOutputStream out = new FileOutputStream(new File(dir, en.getKey()))) {
                         out.write(en.getValue());
                     }
+                }
+            }
+
+            for (Map.Entry<String, byte[]> en : fx.entrySet()) {
+                File out = new File(EffectPacks.root(c), en.getKey());
+                File parent = out.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) continue;
+                try (FileOutputStream os = new FileOutputStream(out)) {
+                    os.write(en.getValue());
                 }
             }
 

@@ -167,6 +167,12 @@ public class MainActivity extends Activity {
         bindSwitch(R.id.swScrollReverse, Prefs.K_SCROLL_REVERSE, Prefs.scrollReverse(sp));
         bindSwitch(R.id.swScrollSmooth, Prefs.K_SCROLL_SMOOTH, Prefs.scrollSmooth(sp));
         findViewById(R.id.btnOpenGallery).setOnClickListener(v -> showGallery());
+        findViewById(R.id.btnFxGallery).setOnClickListener(v -> showFxGallery());
+        findViewById(R.id.btnFxMine).setOnClickListener(v -> chooseMyPacks());
+        bindSwitch(R.id.swFxTrail, EffectPacks.K_TRAIL, EffectPacks.trailOn(sp));
+        bindSwitch(R.id.swFxClick, EffectPacks.K_CLICK, EffectPacks.clickOn(sp));
+        bindSwitch(R.id.swFxIdle, EffectPacks.K_IDLE, EffectPacks.idleOn(sp));
+        bindSeek(R.id.sbFxScale, EffectPacks.K_SCALE, 50, EffectPacks.scale(sp));
         findViewById(R.id.btnHideApps).setOnClickListener(v -> chooseHideApps());
         findViewById(R.id.btnBackupSave).setOnClickListener(v -> saveBackup());
         findViewById(R.id.btnBackupRestore).setOnClickListener(v -> restoreBackup());
@@ -525,6 +531,16 @@ public class MainActivity extends Activity {
         tvSize.setText("الحجم: " + Prefs.sizeDp(sp) + " dp");
         tvOpacity.setText("الوضوح: " + Prefs.opacity(sp) + "%");
         tvSpeed.setText("سرعة المؤشر بالريموت: " + Prefs.speed(sp));
+        TextView tvFxScale = findViewById(R.id.tvFxScale);
+        tvFxScale.setText("حجم التأثيرات: " + EffectPacks.scale(sp) + "%");
+        TextView tvFxPack = findViewById(R.id.tvFxPack);
+        String fxId = EffectPacks.active(sp);
+        String fxName = null;
+        if (!fxId.isEmpty()) {
+            EffectPack fp = EffectPacks.load(EffectPacks.dir(this, fxId));
+            if (fp != null) fxName = fp.name;
+        }
+        tvFxPack.setText(fxName != null ? "الحزمة الحالية: " + fxName : "الحزمة الحالية: بدون (نيون فقط)");
         TextView tvScroll = findViewById(R.id.tvScrollSpeed);
         tvScroll.setText("سرعة التمرير: " + Prefs.scrollSpeed(sp) + (Prefs.scrollSpeed(sp) == 5 ? " (عادي)" : ""));
         int k = Prefs.toggleKey(sp);
@@ -781,12 +797,16 @@ public class MainActivity extends Activity {
             toast("ما كدرت أقرا الملف");
             return;
         }
+        if (o.packName != null) {
+            toast("تم تثبيت تأثيرات " + o.packName + " ✓");
+            refreshAll();
+        }
         if (o.names != null) {
             chooseFromPack(o);
             return;
         }
         if (!o.ok) {
-            toast(o.error != null ? o.error : "ما كدرت أقرا الملف");
+            if (o.packName == null) toast(o.error != null ? o.error : "ما كدرت أقرا الملف");
             return;
         }
         sp.edit()
@@ -918,6 +938,136 @@ public class MainActivity extends Activity {
                 if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
             }
         }).start();
+    }
+
+    // ------------------------------------------------------------------ effects packs
+
+    private void showFxGallery() {
+        final AlertDialog loading = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("معرض التأثيرات")
+                .setMessage("جاري التحميل…")
+                .setNegativeButton("إغلاق", null)
+                .show();
+        new Thread(() -> {
+            List<Gallery.Item> items;
+            try {
+                items = Gallery.fetchEffectsIndex();
+            } catch (Exception e) {
+                items = null;
+            }
+            final List<Gallery.Item> res = items;
+            runOnUiThread(() -> {
+                try { loading.dismiss(); } catch (RuntimeException ignored) { }
+                if (isFinishing()) return;
+                if (res == null || res.isEmpty()) {
+                    toast("ما كدرت أفتح معرض التأثيرات — تأكد من الإنترنت");
+                    return;
+                }
+                buildFxGalleryDialog(res);
+            });
+        }).start();
+    }
+
+    private void buildFxGalleryDialog(final List<Gallery.Item> items) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), dp(10), dp(14), dp(4));
+        sv.addView(col);
+        final AlertDialog[] holder = new AlertDialog[1];
+        final List<ImageView> images = new ArrayList<>();
+        for (final Gallery.Item it : items) {
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.HORIZONTAL);
+            tile.setGravity(Gravity.CENTER_VERTICAL);
+            tile.setFocusable(true);
+            tile.setClickable(true);
+            tile.setBackground(Theme.tile(this, sp));
+            tile.setPadding(dp(12), dp(10), dp(12), dp(10));
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(iv, new LinearLayout.LayoutParams(dp(72), dp(72)));
+            images.add(iv);
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.setPadding(dp(14), 0, dp(6), 0);
+            TextView name = new TextView(this);
+            name.setText(it.name);
+            name.setTextColor(0xFFFFFFFF);
+            name.setTextSize(17);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            texts.addView(name);
+            if (it.description != null && !it.description.isEmpty()) {
+                TextView d = new TextView(this);
+                d.setText(it.description);
+                d.setTextColor(0xFF9AA3C7);
+                d.setTextSize(13);
+                texts.addView(d);
+            }
+            tile.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.setMargins(0, dp(4), 0, dp(4));
+            tile.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                toast("جاري تنزيل " + it.name + "…");
+                new Thread(() -> {
+                    final ImageImporter.Outcome o = ImageImporter.importUrl(this, Gallery.effectsUrl(it));
+                    runOnUiThread(() -> onImported(o));
+                }).start();
+            });
+            col.addView(tile, tlp);
+        }
+        holder[0] = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("معرض التأثيرات (" + items.size() + ")")
+                .setView(sv)
+                .setNegativeButton("إغلاق", null)
+                .show();
+        new Thread(() -> {
+            for (int i = 0; i < items.size(); i++) {
+                final Bitmap b = Gallery.fetchEffectsPreview(items.get(i));
+                final ImageView iv = images.get(i);
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            }
+        }).start();
+    }
+
+    private void chooseMyPacks() {
+        final List<EffectPacks.Installed> mine = EffectPacks.list(this);
+        final String[] labels = new String[mine.size() + 1];
+        labels[0] = "بدون (نيون فقط)";
+        String active = EffectPacks.active(sp);
+        int checked = 0;
+        for (int i = 0; i < mine.size(); i++) {
+            labels[i + 1] = mine.get(i).name;
+            if (mine.get(i).id.equals(active)) checked = i + 1;
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("حزم التأثيرات")
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    sp.edit().putString(EffectPacks.K_PACK, which == 0 ? "" : mine.get(which - 1).id).apply();
+                    d.dismiss();
+                    refreshAll();
+                })
+                .setNegativeButton("إغلاق", null);
+        if (!mine.isEmpty()) {
+            b.setNeutralButton("حذف حزمة", (d, w) -> {
+                final String[] names = new String[mine.size()];
+                for (int i = 0; i < mine.size(); i++) names[i] = mine.get(i).name;
+                new AlertDialog.Builder(this, DIALOG)
+                        .setTitle("أي حزمة تحذف؟")
+                        .setItems(names, (d2, which) -> {
+                            String id = mine.get(which).id;
+                            if (id.equals(EffectPacks.active(sp))) sp.edit().putString(EffectPacks.K_PACK, "").apply();
+                            EffectPacks.delete(this, id);
+                            toast("انحذفت " + names[which]);
+                            refreshAll();
+                        })
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+            });
+        }
+        b.show();
     }
 
     // ------------------------------------------------------------------ hide in apps
