@@ -74,7 +74,9 @@ public class MainActivity extends Activity {
     private TextView tvUpdateStatus;
     private boolean updateDialogShown;
     private TextView tvServiceStatus, tvMouseStatus, tvModeHint, tvToggleKey, tvSpeed, tvSize, tvOpacity;
-    private ImageView ivPreview;
+    private PreviewView previewView;
+    private String previewFxKey = "";
+    private int previewFxGen;
     private Button btnModeAuto, btnModeMouse, btnModeRemote, btnLearnKey;
     private LinearLayout cursorRow, colorRow;
     private final List<View> cursorTiles = new ArrayList<>();
@@ -104,7 +106,7 @@ public class MainActivity extends Activity {
         tvSpeed = findViewById(R.id.tvSpeed);
         tvSize = findViewById(R.id.tvSize);
         tvOpacity = findViewById(R.id.tvOpacity);
-        ivPreview = findViewById(R.id.ivPreview);
+        previewView = findViewById(R.id.previewView);
         btnModeAuto = findViewById(R.id.btnModeAuto);
         btnModeMouse = findViewById(R.id.btnModeMouse);
         btnModeRemote = findViewById(R.id.btnModeRemote);
@@ -550,8 +552,43 @@ public class MainActivity extends Activity {
 
     private void refreshPreview() {
         CursorRenderer.Result r = CursorRenderer.render(this, sp);
-        ivPreview.setImageBitmap(r.bitmap);
-        ivPreview.setAlpha(Prefs.opacity(sp) / 100f);
+        int alpha = Math.max(0, Math.min(255, Math.round(Prefs.opacity(sp) * 2.55f)));
+        previewView.setCursor(r, alpha);
+        previewView.setNeon(Prefs.color(sp), Prefs.TRAIL_MS[Prefs.trail(sp)], Prefs.clickFx(sp));
+        refreshPreviewEffects();
+    }
+
+    /** Loads the chosen effects pack into the preview (only when the choice changed). */
+    private void refreshPreviewEffects() {
+        final String id = EffectPacks.active(sp);
+        final boolean trail = EffectPacks.trailOn(sp), click = EffectPacks.clickOn(sp), idle = EffectPacks.idleOn(sp);
+        final float user = EffectPacks.scale(sp) / 100f;
+        long stamp = id.isEmpty() ? 0 : new File(EffectPacks.dir(this, id), "pack.json").lastModified();
+        String key = id + "|" + stamp + "|" + trail + click + idle + "|" + user;
+        if (key.equals(previewFxKey)) return;
+        previewFxKey = key;
+        final int gen = ++previewFxGen;
+        if (id.isEmpty()) {
+            previewView.setEffects(null, null, false, false, false, 1f);
+            return;
+        }
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        final float k = Math.min(dm.widthPixels, dm.heightPixels) / 1080f;
+        final File dir = EffectPacks.dir(this, id);
+        new Thread(() -> {
+            EffectPack p = EffectPacks.load(dir);
+            EffectPacks.Frames f = null;
+            try {
+                if (p != null) f = EffectPacks.loadFrames(dir, p, k, user);
+            } catch (OutOfMemoryError e) {
+                f = null;
+            }
+            final EffectPack pack = p;
+            final EffectPacks.Frames frames = f;
+            runOnUiThread(() -> {
+                if (gen == previewFxGen && !isFinishing()) previewView.setEffects(pack, frames, trail, click, idle, k);
+            });
+        }).start();
     }
 
     private void refreshStatus() {
@@ -753,13 +790,23 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             ImageImporter.Outcome o;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
-                o = in != null ? ImageImporter.importStream(this, in) : null;
+                o = in != null ? ImageImporter.importStream(this, in, displayName(uri)) : null;
             } catch (Exception e) {
                 o = null;
             }
             final ImageImporter.Outcome done = o;
             runOnUiThread(() -> onImported(done));
         }).start();
+    }
+
+    /** The picked file's name (e.g. "Froggy Fly.zip"), or null. */
+    private String displayName(Uri uri) {
+        try (android.database.Cursor c = getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (RuntimeException ignored) { }
+        String last = uri.getLastPathSegment();
+        return last;
     }
 
     private void askUrl() {
@@ -871,7 +918,7 @@ public class MainActivity extends Activity {
                 online = null;
             }
             final List<Gallery.Item> net = online;
-            final List<File> mine = CursorLibrary.list(this);
+            final List<CursorLibrary.Pack> mine = CursorLibrary.packs(this);
             runOnUiThread(() -> {
                 try { loading.dismiss(); } catch (RuntimeException ignored) { }
                 if (isFinishing()) return;
@@ -936,7 +983,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void buildGalleryDialog(final List<File> mine, final List<Gallery.Item> items, boolean offline) {
+    private void buildGalleryDialog(final List<CursorLibrary.Pack> mine, final List<Gallery.Item> items, boolean offline) {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -944,34 +991,27 @@ public class MainActivity extends Activity {
         sv.addView(col);
         final AlertDialog[] holder = new AlertDialog[1];
 
-        // ---- my cursors (from ZIP files, links, the device)
+        // ---- my packs (each ZIP is a folder; single files are in "متفرقة")
         final List<ImageView> myImages = new ArrayList<>();
+        final List<File> myCovers = new ArrayList<>();
         if (!mine.isEmpty()) {
-            col.addView(sectionTitle("مؤشراتي (" + mine.size() + ") — اضغط مطوّل للحذف"));
+            col.addView(sectionTitle("مؤشراتي (" + mine.size() + " حزمة) — اضغط مطوّل لحذف حزمة"));
             List<LinearLayout> tiles = new ArrayList<>();
-            for (final File f : mine) {
-                LinearLayout tile = galleryTile(CursorLibrary.displayName(f), CursorLibrary.isAnimated(f), myImages);
+            for (final CursorLibrary.Pack pk : mine) {
+                LinearLayout tile = galleryTile("📁 " + pk.name + " (" + pk.files.size() + ")", false, myImages);
+                myCovers.add(pk.files.get(0));
                 tile.setOnClickListener(v -> {
                     if (holder[0] != null) holder[0].dismiss();
-                    new Thread(() -> {
-                        ImageImporter.Outcome o;
-                        try {
-                            o = ImageImporter.importBytes(this, CursorLibrary.read(f), f.getName());
-                        } catch (Exception e) {
-                            o = null;
-                        }
-                        final ImageImporter.Outcome done = o;
-                        runOnUiThread(() -> onImported(done));
-                    }).start();
+                    openPackDialog(pk);
                 });
                 tile.setOnLongClickListener(v -> {
                     new AlertDialog.Builder(this, DIALOG)
-                            .setTitle("حذف " + CursorLibrary.displayName(f) + "؟")
+                            .setTitle("حذف حزمة " + pk.name + "؟")
+                            .setMessage("راح تنحذف " + pk.files.size() + " مؤشرات من مؤشراتي")
                             .setPositiveButton("حذف", (d, w) -> {
-                                //noinspection ResultOfMethodCallIgnored
-                                f.delete();
+                                CursorLibrary.deletePack(pk);
                                 if (holder[0] != null) holder[0].dismiss();
-                                toast("انحذف");
+                                toast("انحذفت");
                                 showGallery();
                             })
                             .setNegativeButton("إلغاء", null)
@@ -1015,14 +1055,71 @@ public class MainActivity extends Activity {
                 .show();
 
         new Thread(() -> {
-            for (int i = 0; i < mine.size(); i++) {
-                final Bitmap b = CursorLibrary.preview(mine.get(i));
+            for (int i = 0; i < myCovers.size(); i++) {
+                final Bitmap b = CursorLibrary.preview(myCovers.get(i));
                 final ImageView iv = myImages.get(i);
                 if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
             }
             for (int i = 0; i < items.size(); i++) {
                 final Bitmap b = Gallery.fetchPreview(items.get(i));
                 final ImageView iv = netImages.get(i);
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            }
+        }).start();
+    }
+
+    /** The cursors inside one pack folder. */
+    private void openPackDialog(final CursorLibrary.Pack pk) {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), dp(4), dp(14), dp(4));
+        sv.addView(col);
+        final AlertDialog[] holder = new AlertDialog[1];
+        final List<ImageView> images = new ArrayList<>();
+        List<LinearLayout> tiles = new ArrayList<>();
+        for (final File f : pk.files) {
+            LinearLayout tile = galleryTile(CursorLibrary.displayName(f), CursorLibrary.isAnimated(f), images);
+            tile.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                new Thread(() -> {
+                    ImageImporter.Outcome o;
+                    try {
+                        o = ImageImporter.importBytes(this, CursorLibrary.read(f), f.getName());
+                    } catch (Exception e) {
+                        o = null;
+                    }
+                    final ImageImporter.Outcome done = o;
+                    runOnUiThread(() -> onImported(done));
+                }).start();
+            });
+            tile.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this, DIALOG)
+                        .setTitle("حذف " + CursorLibrary.displayName(f) + "؟")
+                        .setPositiveButton("حذف", (d, w) -> {
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                            if (holder[0] != null) holder[0].dismiss();
+                            toast("انحذف");
+                            showGallery();
+                        })
+                        .setNegativeButton("إلغاء", null)
+                        .show();
+                return true;
+            });
+            tiles.add(tile);
+        }
+        addGrid(col, tiles);
+        holder[0] = new AlertDialog.Builder(this, DIALOG)
+                .setTitle("📁 " + pk.name + " (" + pk.files.size() + ")")
+                .setView(sv)
+                .setPositiveButton("رجوع للمعرض", (d, w) -> showGallery())
+                .setNegativeButton("إغلاق", null)
+                .show();
+        new Thread(() -> {
+            for (int i = 0; i < pk.files.size(); i++) {
+                final Bitmap b = CursorLibrary.preview(pk.files.get(i));
+                final ImageView iv = images.get(i);
                 if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
             }
         }).start();

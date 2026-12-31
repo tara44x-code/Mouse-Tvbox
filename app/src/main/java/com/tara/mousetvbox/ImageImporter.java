@@ -69,7 +69,7 @@ public final class ImageImporter {
                 }
                 try (InputStream in = con.getInputStream()) {
                     String path = new URL(current).getPath();
-                    return importBytes(ctx, readAll(in, MAX_BYTES), java.net.URLDecoder.decode(path, "UTF-8"));
+                    return importBytes(ctx, readAll(in, MAX_BYTES), java.net.URLDecoder.decode(path, "UTF-8"), true);
                 } finally {
                     con.disconnect();
                 }
@@ -80,21 +80,30 @@ public final class ImageImporter {
         }
     }
 
-    public static Outcome importStream(Context ctx, InputStream in) {
+    public static Outcome importStream(Context ctx, InputStream in) { return importStream(ctx, in, null); }
+
+    /** fileName = the picked file's name (names the pack folder for a ZIP). */
+    public static Outcome importStream(Context ctx, InputStream in, String fileName) {
         try {
-            return importBytes(ctx, readAll(in, MAX_BYTES));
+            return importBytes(ctx, readAll(in, MAX_BYTES), fileName, true);
         } catch (IOException e) {
             return Outcome.fail("ما كدرت أقرا الملف");
         }
     }
 
-    public static Outcome importBytes(Context ctx, byte[] data) { return importBytes(ctx, data, null); }
+    public static Outcome importBytes(Context ctx, byte[] data) { return importBytes(ctx, data, null, false); }
 
-    /** name = the file's name, used when it is kept in "My cursors". */
-    public static Outcome importBytes(Context ctx, byte[] data, String name) {
+    /** Activates a cursor that is already in "My cursors" (not saved again). */
+    public static Outcome importBytes(Context ctx, byte[] data, String name) { return importBytes(ctx, data, name, false); }
+
+    /**
+     * name = the file's name. save = keep a single cursor in "My cursors" (folder "متفرقة").
+     * A ZIP always keeps all of its cursors, in a folder named after the pack.
+     */
+    public static Outcome importBytes(Context ctx, byte[] data, String name, boolean save) {
         if (data == null || data.length < 4) return Outcome.fail("الملف فارغ");
 
-        if (data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4) return fromZip(ctx, data);
+        if (data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4) return fromZip(ctx, data, name);
         if (data[0] == 'R' && data[1] == 'a' && data[2] == 'r' && data[3] == '!') {
             return Outcome.fail("ملفات RAR غير مدعومة — فكّها وارفع ملف .cur أو .ani، أو استخدم ZIP");
         }
@@ -113,7 +122,7 @@ public final class ImageImporter {
         if (dec == null || dec.steps.isEmpty()) return Outcome.fail("صيغة الملف مو مدعومة أو الملف تالف");
         try {
             CustomCursor.save(ctx, dec);
-            CursorLibrary.add(ctx, name, data);
+            if (save) CursorLibrary.add(ctx, CursorLibrary.MISC, name, data);
         } catch (IOException e) {
             return Outcome.fail("ما كدرت أحفظ المؤشر");
         }
@@ -182,7 +191,26 @@ public final class ImageImporter {
         return out;
     }
 
-    private static Outcome fromZip(Context ctx, byte[] data) {
+    /** The pack's name: the one folder everything sits in, else the ZIP's file name. */
+    private static String packName(Map<String, byte[]> all, String zipName) {
+        String top = null;
+        for (String k : all.keySet()) {
+            int i = k.indexOf('/');
+            String t = i > 0 ? k.substring(0, i) : "";
+            if (top == null) top = t;
+            else if (!top.equals(t)) { top = ""; break; }
+        }
+        if (top != null && !top.isEmpty()) return top;
+        if (zipName != null) {
+            String b = zipName.substring(Math.max(zipName.lastIndexOf('/'), zipName.lastIndexOf('\\')) + 1);
+            int dot = b.lastIndexOf('.');
+            if (dot > 0) b = b.substring(0, dot);
+            if (!b.trim().isEmpty()) return b;
+        }
+        return "حزمة " + new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.US).format(new java.util.Date());
+    }
+
+    private static Outcome fromZip(Context ctx, byte[] data, String zipName) {
         Map<String, byte[]> all;
         try {
             all = unzip(data);
@@ -217,8 +245,9 @@ public final class ImageImporter {
             if (names.size() >= 60) break;
         }
 
-        // keep every cursor of the ZIP in "My cursors"
-        for (int i = 0; i < names.size(); i++) CursorLibrary.add(ctx, names.get(i), datas.get(i));
+        // keep every cursor of the ZIP in "My cursors", in the pack's own folder
+        String pack = CursorLibrary.clean(packName(all, zipName), CursorLibrary.MISC);
+        for (int i = 0; i < names.size(); i++) CursorLibrary.add(ctx, pack, names.get(i), datas.get(i));
 
         Outcome o;
         if (names.isEmpty()) {

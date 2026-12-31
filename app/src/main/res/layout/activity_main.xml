@@ -118,15 +118,13 @@
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="170dp"
+                        android:layout_height="230dp"
                         android:background="@drawable/bg_preview">
 
-                        <ImageView
-                            android:id="@+id/ivPreview"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:contentDescription="@null" />
+                        <com.tara.mousetvbox.PreviewView
+                            android:id="@+id/previewView"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
                     </FrameLayout>
                 </LinearLayout>
 
